@@ -234,7 +234,7 @@ test("searchable PDF includes safe OCR words but excludes masked and touching wo
     assert.match(searchable, /PUBLIC42/);
     assert.doesNotMatch(searchable, /SECRET42|TOUCHING/);
     assert.match(await text(pdf, 2), /UNTOUCHED PAGE/);
-    assert.equal(terminated(), 1);
+    assert.equal(terminated(), 0);
   } finally {
     await task.destroy();
   }

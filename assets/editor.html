@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Cloakshot</title>
     <link rel="stylesheet" href="./editor.css" />
-    <script src="./vendor/tesseract.min.js" defer></script>
     <script src="./editor.js" defer></script>
   </head>
   <body>
@@ -64,6 +63,7 @@
             <button id="resetCropButton" class="button secondary full" hidden>Restore full image</button>
           </div>
           <button id="detectTextButton" class="button secondary full">Detect text</button>
+          <p id="ocrError" role="status" hidden>Text detection could not start (OCR01). You can still redact manually.</p>
           <div id="ocrProgress" class="progress" hidden>
             <div><span id="ocrProgressBar"></span></div>
             <p id="ocrStatus">Preparing text detection…</p>
