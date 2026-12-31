@@ -52,6 +52,8 @@ Enter the copied key under Manage License > Enter License Key in development.
 
 ## Raycast Store
 
+Use `extensions/cloakshot-redact-images-pdfs/` for the Store copy of the root extension. Keep `checkout/` and `website/` out of that copy.
+
 Official requirements: https://developers.raycast.com/basics/prepare-an-extension-for-store
 and https://manual.raycast.com/extensions-guidelines . The extension must be
 MIT licensed and submitted as a PR to https://github.com/raycast/extensions .
