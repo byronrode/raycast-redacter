@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Cloakshot Pro · Test checkout</title>
+  <style>
+    body {
+      background: #141519;
+      color: #fafafa;
+      font: 17px/1.5 system-ui;
+      margin: 12vh auto;
+      padding: 24px;
+      max-width: 460px;
+    }
+    strong {
+      color: #ffae84;
+      font-size: 14px;
+    }
+    h1 {
+      font-size: 40px;
+      letter-spacing: -1.5px;
+      margin: 18px 0 0;
+    }
+    p {
+      color: #bec0ca;
+    }
+    button,
+    a {
+      display: block;
+      text-align: center;
+      border: 0;
+      padding: 15px 0;
+      width: 100%;
+      font: bold 17px system-ui;
+      background: #ffae84;
+      color: #201813;
+      border-radius: 10px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      background: #25262b;
+      color: white;
+      border: 1px solid #777;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    progress {
+      width: 100%;
+      accent-color: #ffae84;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <strong>YOCO · TEST MODE</strong>
+  <h1>Cloakshot Pro</h1>
+  <p id="intro">
+    Remove the watermark in the development extension. Use a Yoco test card. No
+    money will move.
+  </p>
+  <button id="buy">Buy for $PRICE once-off</button
+  ><a hidden id="pay">Continue to Yoco</a>
+  <p role="status" id="status"></p>
+  <progress hidden max="3"></progress>
+  <textarea readonly hidden rows="7" aria-label="Test licence"></textarea
+  ><button hidden id="copy">Copy test licence</button>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      buy = $("#buy"),
+      pay = $("#pay"),
+      msg = $("#status"),
+      bar = $("progress"),
+      box = $("textarea"),
+      copy = $("#copy");
+    const price = Math.round(Number(buy.textContent.match(/[0-9.]+/)[0]) * 100);
+    async function run(check) {
+      buy.disabled = true;
+      const start = Date.now(),
+        elapsed = () => Math.floor((Date.now() - start) / 1000);
+      function update() {
+        msg.textContent =
+          (check
+            ? "Step 3 of 3 · Checking payment"
+            : "Step 1 of 3 · Getting your rand price and Yoco checkout") +
+          " · " +
+          elapsed() +
+          " s";
+      }
+      bar.hidden = false;
+      bar.value = check ? 2 : 0.5;
+      update();
+      const timer = setInterval(update, 500);
+      try {
+        const res = await fetch(check ? "/receipt" : "/buy", {
+          method: "POST",
+          body: String(price),
+          signal: AbortSignal.timeout(22000),
+        });
+        if (!res.ok) throw Error(String(res.status));
+        const data = await res.json();
+        if (check) {
+          if (!data.license) {
+            msg.textContent =
+              "Payment is not confirmed. Check again without paying twice. (P02)";
+            return;
+          }
+          buy.hidden = true;
+          box.value = data.license;
+          box.hidden = copy.hidden = false;
+          msg.textContent =
+            "Payment confirmed. Open Manage License in Raycast development mode. Choose Enter License Key and paste this test licence.";
+        } else {
+          buy.hidden = true;
+          pay.href = data.url;
+          pay.textContent =
+            "Pay R" + (data.amount / 100).toFixed(2) + " on Yoco";
+          pay.hidden = false;
+          msg.textContent =
+            "Step 2 of 3 · Yoco will return you here for your test licence.";
+        }
+      } catch (e) {
+        msg.textContent =
+          e.message === "409"
+            ? "Price changed. Reload this page. (P03)"
+            : (check
+                ? "Could not confirm payment. Retry here."
+                : "Could not open checkout. Try again.") +
+              " (" +
+              (e.name === "TimeoutError" ? "T01" : "P01") +
+              ") · " +
+              elapsed() +
+              " s";
+      } finally {
+        clearInterval(timer);
+        bar.hidden = true;
+        buy.disabled = false;
+      }
+    }
+    const result = new URLSearchParams(location.search).get("result");
+    const check = result === "success";
+    buy.onclick = () => run(check);
+    if (check) {
+      buy.textContent = "Check payment again";
+      run(true);
+    } else if (result)
+      msg.textContent = "Payment cancelled or failed. Try again. (P04)";
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(box.value);
+        copy.textContent = "Copied";
+      } catch {
+        box.select();
+        msg.textContent = "Copy the selected licence manually. (C01)";
+      }
+    };
+  </script>
+</html>

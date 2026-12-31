@@ -19,12 +19,12 @@ import {
   saveLicenseKey,
   type PlanSummary,
 } from "./entitlement";
-import { parseLicenseKey } from "./license";
+import { parseExtensionLicense } from "./extension-license";
 import {
   FREE_DAILY_REDACTIONS,
   FREE_PDF_PAGE_LIMIT,
   PRODUCT_NAME,
-  PRO_PRICE,
+  priceLabel,
   WEBSITE_URL,
 } from "./plan";
 
@@ -114,7 +114,7 @@ Licensed to **${license.email}** on ${issued}.
 
 Free exports include a small ${PRODUCT_NAME} watermark, and PDFs are limited to ${FREE_PDF_PAGE_LIMIT} pages.
 
-## Upgrade once, keep it forever — ${PRO_PRICE.label}
+## Upgrade once, keep it forever — ${priceLabel(environment.isDevelopment)}
 
 - Unlimited image and PDF redactions
 - No watermark
@@ -135,7 +135,10 @@ function LicenseKeyForm() {
     },
     validation: {
       key(value) {
-        if (!value || !parseLicenseKey(value)) {
+        if (
+          !value ||
+          !parseExtensionLicense(value, environment.isDevelopment)
+        ) {
           return "That license key is not valid.";
         }
       },

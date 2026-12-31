@@ -1,0 +1,29 @@
+# Cloakshot test checkout
+
+Only deploy from this directory. Use the Rodehouse profile and the existing
+Cloakshot test key material. Never use a production key. The test Worker has
+no custom domain or zone routes.
+
+1. Run `npm ci` in the repository root and in checkout.
+2. Run `CLOAKSHOT_KEY_FILE=.env-private/key.der ../node_modules/.bin/tsx --test yoco.test.ts` in checkout.
+3. Run `node deployment/cloudflare.mjs deploy --dry-run`.
+4. For initial setup only, use the protected test environment in
+   `.env-private/test.env` and the matching Ed25519 PKCS8 file in `.env-private/key.der`.
+   Run `node deployment/configure.mjs`. Keep the directory at 0700 and files at 0600.
+   Run `node deployment/cloudflare.mjs secret bulk .env-private/secrets.json`.
+5. Run `node deployment/cloudflare.mjs deploy`. Check the Worker version.
+6. Select Card and use the test values Yoco displays. Complete any human check.
+   Confirm that reloading the confirmation returns the same licence.
+
+The [Yoco checkout read](https://developer.yoco.com/api-reference/checkout-api/checkout/get-checkout)
+is the durable payment record. The Worker binds a signed reference to the order,
+timestamp and USD and ZAR amounts. It checks the same order on webhook and
+receipt requests. Ed25519 signs the same payload on each retry. The webhook
+never returns a licence. The receipt requires the original browser's secure
+cookie. It lasts 30 days or until a new checkout replaces it.
+The confirmation link is `/?result=success`. It grants nothing by itself.
+
+The subscription receives business events. The Worker ignores other products.
+The provider, signature tests, pricing and deployment scripts adapt the
+Rodehouse Field Notes implementation. The test launcher uses the date in
+`src/plan.ts`. Production remains closed.

@@ -5,6 +5,7 @@ import {
   Form,
   Icon,
   LaunchType,
+  environment,
   Toast,
   launchCommand,
   showToast,
@@ -19,7 +20,7 @@ import {
   type PlanSummary,
 } from "./entitlement";
 import { getSelectedFilePath } from "./file-selection";
-import { FREE_DAILY_REDACTIONS, PRODUCT_NAME, PRO_PRICE } from "./plan";
+import { FREE_DAILY_REDACTIONS, PRODUCT_NAME, priceLabel } from "./plan";
 import {
   PDF_MIME_TYPE,
   countPdfPages,
@@ -64,7 +65,7 @@ export default function RedactImage() {
           kind: mimeType === PDF_MIME_TYPE ? "pdf" : "image",
           entitlement,
           upgradeUrl: "./upgrade",
-          priceLabel: PRO_PRICE.label,
+          priceLabel: priceLabel(environment.isDevelopment),
         },
         {
           onClose: cleanupSource,

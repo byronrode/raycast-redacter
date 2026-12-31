@@ -5,7 +5,7 @@ single-page Vite marketing site. No account or hosted editor is needed.
 
 ## Commercial model
 
-Approved: five branded free files per local day and USD19 once-off for unlimited
+Approved: five branded free files per local day and USD 19.99 once-off for unlimited
 unbranded use. Keep the source MIT licensed. Do not implement the proposed USD1
 per-shot option for launch: it adds payment and redemption friction to a quick
 clipboard workflow. A single lifetime tier is clearer and matches the approved
@@ -30,17 +30,22 @@ The sixth new file is preview-only. Reset is available only in development.
 
 ## Payment gate
 
-Use Rodehouse's Peach Payments account. Verify that this merchant is active and
-can settle the advertised currency, then configure Hosted Checkout and validate
-payment status server-side before issuing an Ed25519 license. Match the paid
-amount, currency, product and reference. Fulfillment must be idempotent. Never
-trust a browser redirect as payment proof. Preserve license retrieval on retry.
-Do not ship a private signing key or a simulated checkout. The old simulation
-key is revoked; existing simulated licenses no longer activate Pro.
+Use Rodehouse's Yoco hosted checkout in test mode on a separate Cloudflare Worker.
+Keep the production site closed. The preview launch in `src/plan.ts` starts at
+midnight SAST on 31 December 2026. Pro costs USD 9.99 for seven days, then
+USD 19.99 once. The production launch stays unset. Quote the USD price in
+rand on the server. Send Yoco the exact price in ZAR cents.
 
-Until verified, keep checkout visibly disabled. The production signing key is
-stored outside this repository and must be provisioned to the payment backend
-through secret input, never process arguments or logs.
+Verify each webhook signature against the original request bytes and timestamp.
+Check the payment on the server. Match the test mode, completed status, payment ID,
+amount, currency, product and order reference. Never trust the browser redirect.
+Return the same licence on retry. Duplicate notifications must never issue a second licence.
+
+Sign only with the separate test Ed25519 key. Keep private keys out of Git, logs
+and client bundles. Raycast development accepts the test public key. Released builds
+accept only the production public key, including when loading saved licences.
+Enter the copied key under Manage License > Enter License Key in development.
+
 
 ## Raycast Store
 
