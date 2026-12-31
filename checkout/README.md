@@ -38,18 +38,23 @@ The provider, signature tests, pricing and deployment scripts adapt the
 Rodehouse Field Notes implementation. The test launcher uses the server start time and prices in
 `src/plan.ts`. Production remains closed.
 
-## Verify the watermark in development
+## Install and test
 
-Keep a secure copy of any active license before removing it. Use the development
-commands from this branch throughout this check.
+Run `npm run package:test` or `npm run package:production` from the repository root.
+Both use the existing build in an isolated directory. Only the test ZIP goes into
+`website/dist`. The deploy command builds the site first and packages the test extension last.
+The production ZIP stays in `dist/Cloakshot.zip`. Build selection never uses Raycast's development flag.
 
-1. Run `npm run dev` from the repository root.
-2. Open **Manage License**. If Pro is active, choose **Remove License from This Computer** and confirm **Remove**.
-3. In **Redact Image or PDF**, select a PNG and choose **Open Redaction Canvas**.
-4. Draw a rectangle. Choose **Save PNG** and check the exported watermark. Close the editor.
-5. On the test site, select **Pricing** then **Buy Pro**. Follow the rand payment link.
-6. Choose **Card**. Use the displayed test details and complete the human check.
-7. Choose **Copy test license** on the confirmation page.
-8. In **Manage License**, choose **Enter License Key**. Paste the key and choose **Activate License**.
-9. Reopen the same original PNG. Repeat the export under a different name and check that the watermark is gone.
-10. Remove the test license. Restore the original key with **Enter License Key** and **Activate License**.
+1. Open **How to install** on the test site. Download and unzip Cloakshot Test.
+2. In Raycast, run **Import Extension** and select the folder containing package.json.
+3. Use **Redact Image or PDF** under **Cloakshot Test**. Save a PNG and check the watermark.
+4. Select **Buy Pro** on the site. Pay with the displayed Yoco test details.
+5. If you installed in step 2, skip the download. Select **Activate Pro** and confirm the Raycast command.
+6. Reopen the original image in Cloakshot Test. Save another PNG and compare the exports.
+
+The test ID is `byronrode/cloakshot-test`. Leave other installations and their licenses alone.
+If activation fails, copy the key and use **Manage License → Enter License Key** in Cloakshot Test.
+The [Raycast command link](https://developers.raycast.com/information/lifecycle/deeplinks)
+carries the key in the encoded context. Do not share the link.
+The site and confirmation share install instructions. Keep the Store availability
+switch off for test payments. A Store release cannot activate a test purchase.

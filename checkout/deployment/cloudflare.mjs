@@ -34,6 +34,18 @@ if (args[0] === "deploy") {
   execFileSync("npm", ["--prefix", "../website", "run", "build"], {
     stdio: "inherit",
   });
+  execFileSync("npm", ["--prefix", "..", "run", "package:test"], {
+    stdio: "inherit",
+  });
+  const { loadEnv } =
+    await import("../../website/node_modules/vite/dist/node/index.js");
+  const config = loadEnv("production", "../website", "VITE_RAYCAST_");
+  args.push(
+    "--var",
+    "VITE_RAYCAST_AVAILABLE:" + (config.VITE_RAYCAST_AVAILABLE === "true"),
+    "--var",
+    "VITE_RAYCAST_STORE_URL:" + (config.VITE_RAYCAST_STORE_URL || "disabled"),
+  );
   if (args.includes("--start-offer")) {
     args.splice(args.indexOf("--start-offer"), 1);
     const response = await fetch(

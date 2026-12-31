@@ -32,6 +32,8 @@
   ],
   "scripts": {
     "build": "ray build -e dist -o dist",
+    "package:test": "node scripts/package-extension.mjs test",
+    "package:production": "node scripts/package-extension.mjs production",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",

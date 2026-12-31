@@ -22,16 +22,16 @@
       <section class="hero checkout">
         <div class="intro" role="status">
           <h1 id="title">Cloakshot Pro.</h1>
-          <p class="lede" id="lede">Use a Yoco test card. No money will move.</p>
+          <p class="lede" id="lede">
+            Use a Yoco test card. No money will move.
+          </p>
         </div>
         <div class="pricing">
           <div class="plans">
             <article class="pro">
               <p class="plan-name">PRO</p>
               <div id="plan">
-                <h3>
-                  <strong id="pro-price"></strong><span>once-off</span>
-                </h3>
+                <h3><strong id="pro-price"></strong><span>once-off</span></h3>
                 <ul>
                   <li>Unlimited shots, every day</li>
                   <li>No Cloakshot label or watermark</li>
@@ -42,9 +42,23 @@
               </div>
               <div id="working" hidden>
                 <div class="progress-label">
-                  <span id="step" role="status"></span><span id="elapsed"></span>
+                  <span id="step" role="status"></span
+                  ><span id="elapsed"></span>
                 </div>
                 <progress max="3" aria-labelledby="step"></progress>
+              </div>
+              <div id="setup" hidden>
+                <h2>1. Install Cloakshot</h2>
+                <!--INSTALL-->
+                <h2>2. Activate Pro</h2>
+                <p class="sublede">
+                  Allow Raycast to open Manage License, then confirm.
+                </p>
+                <a class="button primary" id="activate">Activate Pro</a>
+                <p class="sublede">
+                  If Raycast does not open, copy the key and choose Enter
+                  License Key in Cloakshot Test.
+                </p>
               </div>
               <textarea
                 id="license"
@@ -65,9 +79,7 @@
       </section>
     </main>
     <footer>
-      <a class="wordmark" href="/"
-        >cloakshot<span class="dot">.</span></a
-      >
+      <a class="wordmark" href="/">cloakshot<span class="dot">.</span></a>
       <p>Images & PDFs · Processed locally</p>
       <span class="footer-name">© Cloakshot</span>
     </footer>
@@ -140,12 +152,16 @@
               buy.hidden = false;
               return;
             }
+            $("activate").href =
+              "raycast://extensions/TEST_EXTENSION/manage-license?context=" +
+              encodeURIComponent(JSON.stringify({ licenseKey: data.license }));
+            $("setup").hidden = false;
             box.value = data.license;
             box.hidden = copy.hidden = false;
             fitLicense();
             say(
               "Payment confirmed.",
-              "Copy your license. In Raycast, open Manage License, choose Enter License Key, and paste it.",
+              "Install Cloakshot Test, then activate Pro on this Mac.",
               "This test license works only in the test version of Cloakshot.",
             );
           } else {
@@ -162,7 +178,11 @@
         } catch (e) {
           const code = e.name === "TimeoutError" ? "T01" : "P01";
           if (e.message === "409") {
-            say("The price changed.", "Reload to see the new price.", "Code P03");
+            say(
+              "The price changed.",
+              "Reload to see the new price.",
+              "Code P03",
+            );
             buy.textContent = "Reload";
             buy.onclick = () => location.reload();
           } else {

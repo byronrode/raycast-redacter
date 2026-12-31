@@ -26,9 +26,9 @@ Run **Manage License** to see the current plan, buy Pro, or enter a license key.
 
 ### Checkout
 
-**Buy Cloakshot Pro** opens [the test site](https://cloakshot-yoco-test.rodehouse.workers.dev/#pricing) in development. Select **Buy Pro**, then pay the displayed rand amount with a Yoco test card. Only the development extension accepts the test license. Production checkout remains closed. The extension never handles card details.
+The [test site](https://cloakshot-yoco-test.rodehouse.workers.dev/) offers a separate Cloakshot Test download. After paying with a Yoco test card, follow Install Cloakshot and Activate Pro. Only the test package accepts the test license. Production checkout remains closed.
 
-In development builds, **Manage License** also offers **Reset Today's Usage** for testing the daily limit.
+In the test package, **Manage License** also offers **Reset Today's Usage** for testing the daily limit.
 
 ## How PDF redaction works
 

@@ -32,9 +32,7 @@ export type PlanSummary = {
 
 export async function getPlanSummary(): Promise<PlanSummary> {
   const licenseKey = await LocalStorage.getItem<string>(LICENSE_KEY_STORAGE);
-  const license = licenseKey
-    ? parseExtensionLicense(licenseKey, environment.isDevelopment)
-    : undefined;
+  const license = licenseKey ? parseExtensionLicense(licenseKey) : undefined;
   return {
     license,
     licenseKey: license ? licenseKey : undefined,
@@ -47,7 +45,7 @@ export async function getPlanSummary(): Promise<PlanSummary> {
 }
 
 export async function saveLicenseKey(key: string): Promise<License> {
-  const license = parseExtensionLicense(key, environment.isDevelopment);
+  const license = parseExtensionLicense(key);
   if (!license) throw new Error("That license key is not valid.");
   await LocalStorage.setItem(LICENSE_KEY_STORAGE, key.trim());
   return license;

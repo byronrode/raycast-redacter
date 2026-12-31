@@ -137,6 +137,7 @@ import { fetchCheckoutQuote } from "./pricing";
 import { reference, fulfil } from "./proof";
 import { readFileSync } from "node:fs";
 import { parseExtensionLicense } from "../src/extension-license";
+import { activateFromLink } from "../src/activation";
 import { parseLicenseKey } from "../src/license";
 import { TEST_PUBLIC_KEY } from "../src/test-public";
 
@@ -149,9 +150,9 @@ test("quote rounds a high precision Coinbase rate in cents", async (t) => {
   assert.equal((await fetchCheckoutQuote(999)).amountMinor, 18036);
 });
 test(
-  "verified test receipt is stable across retries and cannot unlock a release",
+  "verified test receipt is stable and cannot activate an imported production build",
   { skip: !process.env.CLOAKSHOT_KEY_FILE },
-  () => {
+  async () => {
     const signing = readFileSync(process.env.CLOAKSHOT_KEY_FILE!).toString(
       "base64",
     );
@@ -173,8 +174,11 @@ test(
     assert.ok(license === grant(), "Replay changed licence");
     assert.ok(parseLicenseKey(license, TEST_PUBLIC_KEY));
     assert.ok(!parseLicenseKey(license));
-    assert.ok(parseExtensionLicense(license, true));
-    assert.ok(!parseExtensionLicense(license, false));
+    assert.ok(!parseExtensionLicense(license));
+    const result = await activateFromLink({ licenseKey: license }, async () =>
+      assert.fail("Production must not save a test key"),
+    );
+    assert.match(result?.error ?? "", /LIC06/);
     assert.equal(grant({ status: "processing" }), null);
     for (const change of [
       { currency: "USD" },
@@ -192,7 +196,8 @@ test("checkout page uses the marketing site's design, not its own", () => {
     readFileSync(new URL(path, import.meta.url), "utf8");
   const start = Date.parse("2026-12-31T11:15:00+02:00");
   const view = offerView(offer(start, start));
-  const page = read("./index.html") + view.normal + view.band;
+  const page =
+    read("./index.html") + installation({}) + view.normal + view.band;
   const site = read("../website/index.html");
   const styles = read("../website/style.css");
   assert.match(page, /<link rel="stylesheet" href="\/style\.css" \/>/);
@@ -217,8 +222,14 @@ test("the offer shows the normal price and server deadline, then disappears", ()
   const view = offerView(offer(start + 1000, start));
   assert.match(view.normal, /<s>.*\$99\.99<\/s>/);
   assert.match(view.band, /48-hour launch price.*47h 59m 59s left/);
-  assert.match(view.band, /Ends 2 Jan 2027, 11:15 SAST\..*Normal price \$99\.99\./);
-  assert.match(view.script, new RegExp(`Date\\.now\\(\\) \\+ ${end - start - 1000},`));
+  assert.match(
+    view.band,
+    /Ends 2 Jan 2027, 11:15 SAST\..*Normal price \$99\.99\./,
+  );
+  assert.match(
+    view.script,
+    new RegExp(`Date\\.now\\(\\) \\+ ${end - start - 1000},`),
+  );
   assert.deepEqual(offerView(offer(end, start)), {
     normal: "",
     band: "",
@@ -274,4 +285,86 @@ test("Yoco receives only the server price, including at expiry", async (t) => {
     ],
   );
   assert.equal(payments[1].expiresAt, undefined);
+});
+
+import { runInNewContext } from "node:vm";
+import { archive, installation, testExtension } from "./install";
+
+test("the install instructions switch only for an enabled Raycast listing", () => {
+  const disabled = installation({});
+  assert.ok(disabled.includes(archive));
+  assert.equal(disabled.match(/<li>/g)?.length, 3);
+  const enabled = installation({
+    VITE_RAYCAST_AVAILABLE: "true",
+    VITE_RAYCAST_STORE_URL:
+      "https://www.raycast.com/byronrode/cloakshot-redact-images-pdfs",
+  });
+  assert.match(
+    enabled,
+    /raycast:\/\/extensions\/byronrode\/cloakshot-redact-images-pdfs/,
+  );
+  assert.ok(!enabled.includes(archive));
+});
+
+test("a paid receipt reveals installation, activation and a copy fallback", async () => {
+  const page = readFileSync(new URL("./index.html", import.meta.url), "utf8")
+    .replace("<!--INSTALL-->", installation({}))
+    .replace("TEST_EXTENSION", testExtension);
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)![1];
+  if (process.env.CHECK_LIVE_CONFIRMATION) {
+    const res = await fetch(TEST_URL + "/checkout?result=success");
+    assert.equal(res.status, 200);
+    const live = await res.text();
+    assert.ok(live.includes(script) && live.includes(installation({})));
+  }
+  assert.match(
+    page,
+    /1\. Install Cloakshot[\s\S]+Import Extension[\s\S]+2\. Activate Pro/,
+  );
+  const elements = Object.fromEntries(
+    Array.from(page.matchAll(/id="([^"]+)"/g), (m) => [
+      m[1],
+      { hidden: true, textContent: "", style: {} },
+    ]),
+  );
+  elements["pro-price"].textContent = offer(Date.now(), null).price;
+  const license = "CLOAK-fixture.signature";
+  let copied = "";
+  const ctx = {
+    document: {
+      getElementById: (id: string) => elements[id],
+      querySelector: () => ({}),
+      fonts: { ready: Promise.resolve() },
+    },
+    addEventListener: () => {},
+    location: { search: "?result=success" },
+    URLSearchParams,
+    setInterval,
+    clearInterval,
+    AbortSignal,
+    navigator: {
+      clipboard: {
+        writeText: (text: string) => {
+          copied = text;
+        },
+      },
+    },
+    fetch: async (path: string) => {
+      assert.equal(path, "/receipt");
+      return Response.json({ license });
+    },
+  };
+  runInNewContext(script, ctx);
+  await new Promise((resolve) => setImmediate(resolve));
+  for (const id of ["setup", "license", "copy"])
+    assert.equal(elements[id].hidden, false);
+  const url = new URL(elements.activate.href);
+  assert.equal(url.protocol, "raycast:");
+  assert.equal(url.host, "extensions");
+  assert.equal(url.pathname, "/byronrode/cloakshot-test/manage-license");
+  assert.deepEqual(JSON.parse(url.searchParams.get("context")!), {
+    licenseKey: license,
+  });
+  await elements.copy.onclick();
+  assert.equal(copied, license);
 });

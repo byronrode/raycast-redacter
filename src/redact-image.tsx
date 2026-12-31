@@ -1,3 +1,4 @@
+import { TEST_BUILD } from "./build-target";
 import { withProgress } from "./progress";
 import { useClipboardCleanup } from "./use-clipboard-cleanup";
 import { useEffect, useRef, useState } from "react";
@@ -73,7 +74,7 @@ export default function RedactImage() {
               kind: mimeType === PDF_MIME_TYPE ? "pdf" : "image",
               entitlement,
               upgradeUrl: `raycast://extensions/${environment.ownerOrAuthorName}/${environment.extensionName}/manage-license`,
-              priceLabel: environment.isDevelopment
+              priceLabel: TEST_BUILD
                 ? "See current price in Manage License"
                 : normalLabel,
             },

@@ -26,3 +26,5 @@ jobs:
       - run: npm --prefix website ci --include=optional
       - run: npm --prefix website test
       - run: npm run site:build
+      - run: npm run package:production
+      - run: npm run package:test

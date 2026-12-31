@@ -10,6 +10,7 @@ import { fulfil } from "./proof";
 import { buy } from "./buy";
 import { renderOffer } from "./offer";
 import { renderSite } from "./site";
+import { archive, installation, testExtension } from "./install";
 const origin = TEST_URL;
 const headers = {
   "Cache-Control": "no-store",
@@ -49,9 +50,42 @@ export default {
         const html = {
           headers: { ...headers, "Content-Type": "text/html;charset=utf-8" },
         };
+        if (path === "/install") {
+          return new HTMLRewriter()
+            .on("title", {
+              element(e) {
+                e.setInnerContent("Install Cloakshot Test");
+              },
+            })
+            .on("main", {
+              element(e) {
+                e.setInnerContent(
+                  `<section class="hero checkout">
+                <div class="intro"><h1>Install Cloakshot</h1>
+                  <p class="lede">Try the free version before you buy.</p>
+                  <a class="button text" href="/#pricing">See pricing</a>
+                </div>
+                <div class="pricing"><div class="plans"><article>${installation(env)}</article></div></div>
+              </section>`,
+                  { html: true },
+                );
+              },
+            })
+            .on("script", {
+              element(e) {
+                e.remove();
+              },
+            })
+            .transform(new Response(page, html));
+        }
         if (checkout)
           return renderOffer(
-            new Response(page, html),
+            new Response(
+              page
+                .replace("<!--INSTALL-->", installation(env))
+                .replace("TEST_EXTENSION", testExtension),
+              html,
+            ),
             current,
             url.searchParams.get("result") !== "success",
           );
@@ -60,6 +94,13 @@ export default {
           if (path !== "/" || !resource.ok) {
             const result = new Response(resource.body, resource);
             result.headers.set("X-Robots-Tag", "noindex");
+            if (path === archive && resource.ok) {
+              result.headers.set(
+                "Content-Disposition",
+                "attachment; filename=Cloakshot-Test.zip",
+              );
+              result.headers.set("Cache-Control", "no-store");
+            }
             return result;
           }
           return renderSite(

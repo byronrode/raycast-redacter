@@ -26,7 +26,7 @@ npm run site:build
 Open the distribution build in Raycast. Verify a new image, clipboard input,
 redaction, undo, all frame backgrounds, PNG copy/save, and redacted PDF export.
 Free usage counts distinct files on open; reopening today's file costs nothing.
-The sixth new file is preview-only. Reset is available only in development.
+The sixth new file is preview-only. Only the test package offers a usage reset.
 
 ## Payment gate
 
@@ -34,7 +34,7 @@ Use Rodehouse's Yoco hosted checkout in test mode on a separate Cloudflare Worke
 Keep production closed. The preview uses Cloudflare time at deployment.
 Pro costs USD 9.99 for 48 hours, then USD 99.99 once. The production start stays unset.
 Set the normal price only in `src/plan.ts` (NORMAL_CENTS). The Worker supplies the
-deadline and price to the site, checkout and development extension. It rejects a
+deadline and price to the site, checkout and test extension. It rejects a
 stale price before sending the current rand amount to Yoco. Existing orders retain
 their signed amount. Yoco requires at least 30 minutes for a checkout. Orders
 created in the last 31 minutes can remain payable after the offer ends.
@@ -45,9 +45,9 @@ amount, currency, product and order reference. Never trust the browser redirect.
 Return the same licence on retry. Duplicate notifications must never issue a second licence.
 
 Sign only with the separate test Ed25519 key. Keep private keys out of Git, logs
-and client bundles. Raycast development accepts the test public key. Released builds
-accept only the production public key, including when loading saved licences.
-Enter the copied key under Manage License > Enter License Key in development.
+and client bundles. Only the separate Cloakshot Test package trusts the test key.
+A production package always trusts only the production key, even when imported.
+The activation link uses the same verification and storage as manual entry.
 
 
 ## Raycast Store

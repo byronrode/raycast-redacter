@@ -1,3 +1,5 @@
+import { activateFromLink } from "./activation";
+import { TEST_BUILD } from "./build-target";
 import { withProgress } from "./progress";
 import { useClipboardCleanup } from "./use-clipboard-cleanup";
 import {
@@ -9,12 +11,12 @@ import {
   Icon,
   Toast,
   confirmAlert,
-  environment,
+  type LaunchProps,
   showToast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getPlanSummary,
   removeLicense,
@@ -90,21 +92,37 @@ function usePriceLabel(enabled: boolean) {
       setLabel("");
     };
   }, [enabled]);
-  return environment.isDevelopment ? label : normalLabel;
+  return TEST_BUILD ? label : normalLabel;
 }
 
-export default function ManageLicense() {
+export default function ManageLicense({ launchContext }: LaunchProps) {
   useClipboardCleanup();
+  const pending = useRef(launchContext);
+  async function readPlan() {
+    // Consume the link once. Refreshing after Remove must not reactivate it.
+    const context = pending.current;
+    pending.current = undefined;
+    if (context !== undefined) {
+      const result = await withProgress("Activating Pro (1/1)", () =>
+        activateFromLink(context, saveLicenseKey),
+      );
+      if (result) {
+        await showToast({
+          style: result.error ? Toast.Style.Failure : Toast.Style.Success,
+          title: result.error ?? `${PRODUCT_NAME} Pro unlocked`,
+        });
+      }
+    }
+    return withProgress("Reading plan (1/1)", getPlanSummary);
+  }
   const {
     data: plan,
     isLoading,
     revalidate,
-  } = usePromise(() => withProgress("Reading plan (1/1)", getPlanSummary), [], {
+  } = usePromise(readPlan, [], {
     failureToastOptions: { title: "Could not read plan (LIC02)" },
   });
-  const price = usePriceLabel(
-    environment.isDevelopment && !!plan && !plan.license,
-  );
+  const price = usePriceLabel(TEST_BUILD && !!plan && !plan.license);
 
   async function removeFromThisComputer() {
     const confirmed = await confirmAlert({
@@ -164,13 +182,9 @@ export default function ManageLicense() {
           ) : (
             <>
               <Action.OpenInBrowser
-                title={
-                  environment.isDevelopment
-                    ? "Test Pro Checkout"
-                    : "View Pro Pricing"
-                }
+                title={TEST_BUILD ? "Test Pro Checkout" : "View Pro Pricing"}
                 icon={Icon.CreditCard}
-                url={`${environment.isDevelopment ? TEST_URL : WEBSITE_URL}/#pricing`}
+                url={`${TEST_BUILD ? TEST_URL : WEBSITE_URL}/#pricing`}
               />
               <Action.Push
                 title="Enter License Key"
@@ -180,7 +194,7 @@ export default function ManageLicense() {
               />
             </>
           )}
-          {environment.isDevelopment && (
+          {TEST_BUILD && (
             <Action
               title="Reset Today's Usage"
               icon={Icon.ArrowCounterClockwise}
@@ -216,7 +230,7 @@ Free exports include a small ${PRODUCT_NAME} watermark, and PDFs are limited to 
 
 ## Upgrade once, keep it forever
 
-${environment.isDevelopment ? "Test checkout · " : ""}${price}
+${TEST_BUILD ? "Test checkout · " : ""}${price}
 
 - Unlimited image and PDF redactions
 - No watermark
@@ -244,10 +258,7 @@ function LicenseKeyForm() {
     },
     validation: {
       key(value) {
-        if (
-          !value ||
-          !parseExtensionLicense(value, environment.isDevelopment)
-        ) {
+        if (!value || !parseExtensionLicense(value)) {
           return "That license key is not valid (LIC06).";
         }
       },

@@ -10,6 +10,13 @@ export function renderSite(response: Response) {
         e.setInnerContent("Yoco test mode · No money will move");
       },
     })
+    .on("[data-availability]", {
+      element(e) {
+        e.removeAttribute("data-availability");
+        e.setAttribute("href", "/install");
+        e.setInnerContent("How to install");
+      },
+    })
     .on("#buy", {
       element(e) {
         e.replace(
