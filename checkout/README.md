@@ -34,3 +34,19 @@ The subscription receives business events. The Worker ignores other products.
 The provider, signature tests, pricing and deployment scripts adapt the
 Rodehouse Field Notes implementation. The test launcher uses the server start time and prices in
 `src/plan.ts`. Production remains closed.
+
+## Verify the watermark in development
+
+Keep a secure copy of any active license before removing it. Use the development
+commands from this branch throughout this check.
+
+1. Run `npm run dev` from the repository root.
+2. Open **Manage License**. If Pro is active, choose **Remove License from This Computer** and confirm **Remove**.
+3. In **Redact Image or PDF**, select a PNG and choose **Open Redaction Canvas**.
+4. Draw a rectangle. Choose **Save PNG** and check the exported watermark. Close the editor.
+5. On the test site, select **Pricing** then **Buy Pro**. Follow the rand payment link.
+6. Choose **Card**. Use the displayed test details and complete the human check.
+7. Choose **Copy test license** on the confirmation page.
+8. In **Manage License**, choose **Enter License Key**. Paste the key and choose **Activate License**.
+9. Reopen the same original PNG. Repeat the export under a different name and check that the watermark is gone.
+10. Remove the test license. Restore the original key with **Enter License Key** and **Activate License**.

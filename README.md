@@ -26,7 +26,7 @@ Run **Manage License** to see the current plan, buy Pro, or enter a license key.
 
 ### Checkout
 
-**Buy Cloakshot Pro** opens [cloakshot.app](https://cloakshot.app/#pricing). Checkout remains disabled until the Rodehouse Peach Payments merchant and signed-license fulfillment are verified. The extension never issues its own licenses or handles card details. License signing happens on the payment backend; only the public verification key ships in the extension.
+**Buy Cloakshot Pro** opens [the test site](https://cloakshot-yoco-test.rodehouse.workers.dev/#pricing) in development. Select **Buy Pro**, then pay the displayed rand amount with a Yoco test card. Only the development extension accepts the test license. Production checkout remains closed. The extension never handles card details.
 
 In development builds, **Manage License** also offers **Reset Today's Usage** for testing the daily limit.
 
