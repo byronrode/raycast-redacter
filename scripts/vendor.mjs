@@ -59,7 +59,7 @@ const copies = [
   ],
 ];
 for (const name of await readdir(core)) {
-  if (/^tesseract-core.*\.wasm(?:\.js)?$/.test(name)) {
+  if (/^tesseract-core(?:-simd)?-lstm\.wasm\.js$/.test(name)) {
     copies.push([join(core, name), join(vendor, "ocr-core", name)]);
   }
 }

@@ -26,7 +26,7 @@ Run **Manage License** to see the current plan, buy Pro, or enter a license key.
 
 ### Checkout
 
-**Buy Cloakshot Pro** opens [cloakshot.app](https://cloakshot.app/#pricing). Checkout remains disabled until the Rodehouse Peach Payments merchant and signed-license fulfillment are verified. The extension never issues its own licenses or handles card details. License signing happens on the payment backend; only the public verification key ships in the extension.
+**Buy Cloakshot Pro** opens [cloakshot.app](https://cloakshot.app/#pricing). Production checkout remains closed until payment and license delivery are verified. The extension never issues its own licenses or handles card details. License signing happens on the payment backend; only the public verification key ships in the extension.
 
 In development builds, **Manage License** also offers **Reset Today's Usage** for testing the daily limit.
 
@@ -41,7 +41,8 @@ Export builds a brand-new PDF instead of editing the original:
 
 ## Privacy and file safety
 
-- The editor is served from `127.0.0.1` using an unguessable URL, and shuts down after five minutes without requests.
+- The editor loads from a private `127.0.0.1` address. Once the editor is ready, you can close Raycast. To reload after the server stops, open the file again from Raycast.
+- If Raycast closes before cleanup, the next command launch clears temporary clipboard images older than ten minutes.
 - The file stays on the computer and is never sent to a service.
 - Export always creates a new download. The source file is opened read-only and is never overwritten.
 
@@ -53,8 +54,6 @@ npm run dev
 ```
 
 Install [Raycast](https://www.raycast.com/) first. Clone this repository, run the commands above, then search for **Redact Image or PDF** in Raycast. Raycast Pro is not required.
-
-The site lives in `website/` in this same repository. Run `npm --prefix website ci --include=optional`, then `npm run site:dev` or `npm run site:build`. It shares the product's release lifecycle without adding a workspace framework.
 
 The extension is MIT licensed. You may build it locally, modify it, or fork it. Its usage allowance is local product behavior, not a DRM or security boundary.
 

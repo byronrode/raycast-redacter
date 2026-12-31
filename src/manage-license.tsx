@@ -1,3 +1,5 @@
+import { withProgress } from "./progress";
+import { useClipboardCleanup } from "./use-clipboard-cleanup";
 import {
   Action,
   ActionPanel,
@@ -11,7 +13,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useForm, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import {
   getPlanSummary,
   removeLicense,
@@ -29,7 +31,14 @@ import {
 } from "./plan";
 
 export default function ManageLicense() {
-  const { data: plan, isLoading, revalidate } = usePromise(getPlanSummary);
+  useClipboardCleanup();
+  const {
+    data: plan,
+    isLoading,
+    revalidate,
+  } = usePromise(() => withProgress("Reading plan (1/1)", getPlanSummary), [], {
+    failureToastOptions: { title: "Could not read plan (LIC02)" },
+  });
 
   async function removeFromThisComputer() {
     const confirmed = await confirmAlert({
@@ -38,13 +47,25 @@ export default function ManageLicense() {
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    await removeLicense();
+    try {
+      await withProgress("Removing license (1/1)", removeLicense);
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Could not remove license (LIC03)",
+      });
+      return;
+    }
     revalidate();
     await showToast({ style: Toast.Style.Success, title: "License removed" });
   }
 
   async function resetTodaysUsage() {
-    await resetUsage();
+    try {
+      await withProgress("Resetting usage (1/1)", resetUsage);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not reset usage (LIC04)" });
+      return;
+    }
     revalidate();
     await showToast({ style: Toast.Style.Success, title: "Usage reset" });
   }
@@ -52,7 +73,13 @@ export default function ManageLicense() {
   return (
     <Detail
       isLoading={isLoading}
-      markdown={plan ? planMarkdown(plan) : ""}
+      markdown={
+        plan
+          ? planMarkdown(plan)
+          : isLoading
+            ? "Reading plan…"
+            : "Could not read plan (LIC02)."
+      }
       actions={
         <ActionPanel>
           {plan?.license ? (
@@ -125,7 +152,14 @@ function LicenseKeyForm() {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<{ key: string }>({
     async onSubmit({ key }) {
-      const license = await saveLicenseKey(key);
+      const license = await withProgress("Saving license (1/1)", () =>
+        saveLicenseKey(key),
+      ).catch(async (error) => {
+        await showFailureToast(error, {
+          title: "Could not save license (LIC05)",
+        });
+      });
+      if (!license) return;
       await showToast({
         style: Toast.Style.Success,
         title: `${PRODUCT_NAME} Pro unlocked`,
@@ -139,7 +173,7 @@ function LicenseKeyForm() {
           !value ||
           !parseExtensionLicense(value, environment.isDevelopment)
         ) {
-          return "That license key is not valid.";
+          return "That license key is not valid (LIC06).";
         }
       },
     },
@@ -160,7 +194,7 @@ function LicenseKeyForm() {
     >
       <Form.TextArea
         {...itemProps.key}
-        title="License key"
+        title="License Key"
         placeholder="CLOAK-…"
       />
     </Form>

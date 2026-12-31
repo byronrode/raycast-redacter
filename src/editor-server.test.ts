@@ -77,7 +77,6 @@ test("serves only the token-bound local session and preserves source bytes", asy
       200,
     );
     await session.loaded;
-    assert.equal((await fetch(new URL("ping", session.url))).status, 204);
     assert.equal(
       await readFile(join(directory, "source.png"), "utf8"),
       "source.png",

@@ -2,9 +2,6 @@
   "use strict";
 
   const PRODUCT_NAME = "Cloakshot";
-  // PDF fonts and source bytes can be needed long after the first render.
-  const heartbeat = setInterval(() => fetch("./ping").catch(() => undefined), 60_000);
-  window.addEventListener("pagehide", () => clearInterval(heartbeat), { once: true });
   const PDF_RENDER_SCALE = 150 / 72;
   const PDF_WATERMARK_HEIGHT_PT = 18;
   const PDF_WATERMARK_RENDER_SCALE = 4;
@@ -50,10 +47,40 @@
 
   start().catch((error) => {
     fetch("./failed", { method: "POST" }).catch(() => undefined);
-    $("#loading").textContent = `Could not load ${state.kind === "pdf" ? "PDF" : "image"}: ${error.message || error}`;
+    $("#loading").hidden = false;
+    $("#loading").textContent = `OPEN01 · Could not load ${state.kind === "pdf" ? "PDF" : "image"}: ${error.message || error}`;
   });
 
   async function start() {
+    const progress = track($("#loadingLabel"), "Opening file (1/4)", "OPEN", 60);
+    try {
+      await prepare(progress);
+    } finally {
+      progress.stop();
+    }
+  }
+
+  function track(element, label, code, limit = 120) {
+    const started = Date.now();
+    let changed = started;
+    function tick() {
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      const stalled = Date.now() - changed >= limit * 1000;
+      element.textContent = `${label} · ${seconds}s${stalled ? " · No progress. Reopen the file (" + code + "02)." : ""}`;
+    }
+    const timer = setInterval(tick, 500);
+    tick();
+    return {
+      update(next) {
+        if (label !== next) changed = Date.now();
+        label = next;
+        tick();
+      },
+      stop() { clearInterval(timer); }
+    };
+  }
+
+  async function prepare(progress) {
     const config = await fetch("./config").then((response) => response.json());
     Object.assign(state, {
       filename: config.filename,
@@ -64,6 +91,7 @@
     });
     $("#filename").textContent = config.filename;
 
+    progress.update("Loading document (2/4)");
     if (state.kind === "pdf") await loadPdf();
     else state.pages = [newPage(imageToCanvas(await loadImage("./source")))];
 
@@ -71,6 +99,11 @@
     updatePlanBadge();
     await showPage(0);
     if (!currentPage()?.source) throw new Error("The file could not be rendered.");
+    $("#loading").hidden = false;
+    progress.update("Starting text detection (3/4)");
+    await createOcrWorker();
+    await document.fonts.ready;
+    progress.update("Checking plan (4/4)");
     const ready = await fetch("./ready", { method: "POST" });
     if (!ready.ok) throw new Error("The editor could not confirm that the file is ready.");
     const readyConfig = await ready.json();
@@ -80,6 +113,7 @@
       updateExportControls();
     }
     bindControls();
+    $("#loading").hidden = true;
   }
 
   function newPage(source, details = {}) {
@@ -104,12 +138,13 @@
   }
 
   async function loadPdf() {
-    const [pdfjs, bytes] = await Promise.all([
+    const [pdfjs, bytes, resources] = await Promise.all([
       import("./vendor/pdf.min.mjs"),
       fetch("./source").then((response) => {
         if (!response.ok) throw new Error("The PDF could not be read.");
         return response.arrayBuffer();
       }),
+      fetch("./pdf-resources").then((response) => response.json()),
       loadScript("./vendor/pdf-lib.min.js")
     ]);
     pdfjs.GlobalWorkerOptions.workerSrc = vendorUrl("pdf.worker.min.mjs");
@@ -118,10 +153,8 @@
     // gets a copy and the original bytes stay available for export.
     state.pdf = await pdfjs.getDocument({
       data: bytes.slice(0),
-      wasmUrl: vendorUrl("pdfjs-wasm/"),
-      standardFontDataUrl: vendorUrl("pdfjs-standard-fonts/"),
-      cMapUrl: vendorUrl("pdfjs-cmaps/"),
-      iccUrl: vendorUrl("pdfjs-iccs/"),
+      useWorkerFetch: false,
+      BinaryDataFactory: pdfResourceFactory(resources),
       isEvalSupported: false
     }).promise;
 
@@ -131,6 +164,17 @@
       const viewport = page.getViewport({ scale: 1 });
       return newPage(null, { widthPt: viewport.width, heightPt: viewport.height, rotated: page.rotate % 360 !== 0 });
     }));
+  }
+
+  // PDF.js requests fresh bytes when an evicted page is rendered again.
+  function pdfResourceFactory(resources) {
+    return class {
+      async fetch({ kind, filename }) {
+        const encoded = resources[`${kind}/${filename}`];
+        if (!encoded) throw new Error("Missing PDF resource (PDF03).");
+        return Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+      }
+    };
   }
 
   function vendorUrl(path) {
@@ -220,12 +264,15 @@
       $("#loading").hidden = false;
       $("#framePreview").hidden = true;
     }
+    const status = !currentPage().source && track($("#loadingLabel"), `Rendering page ${index + 1} of ${state.pages.length}`, "PDF");
     try {
       await pageSource(index);
     } catch (error) {
       $("#loading").hidden = false;
-      $("#loadingLabel").textContent = `Could not render page ${index + 1}: ${error.message || error}`;
+      $("#loadingLabel").textContent = `Could not render page ${index + 1} (PDF04): ${error.message || error}`;
       return;
+    } finally {
+      if (status) status.stop();
     }
     if (state.pageIndex === index) setupCanvas();
   }
@@ -285,15 +332,6 @@
     $("#prevPage").addEventListener("click", () => changePage(-1));
     $("#nextPage").addEventListener("click", () => changePage(1));
     $("#planBadge").addEventListener("click", () => openUpgradeDialog());
-    $("#upgradeLink").addEventListener("click", async (event) => {
-      event.preventDefault();
-      try {
-        const response = await fetch("./upgrade", { method: "POST" });
-        if (!response.ok) throw new Error("Could not open the license command. Open Manage License in Raycast.");
-      } catch (error) {
-        toast(error.message || String(error));
-      }
-    });
     window.addEventListener("resize", () => { if (state.zoom < 1) fitCanvas(); });
     window.addEventListener("keydown", keyboardShortcuts);
     window.addEventListener("paste", pasteImage);
@@ -776,20 +814,22 @@
     }
     button.disabled = true;
     progress.hidden = false;
-    let worker;
+    const status = track($("#ocrStatus"), "Detecting text (0%)", "OCR");
     try {
-      worker = await createOcrWorker((message) => {
+      ocrProgress = (message) => {
           if (typeof message.progress === "number") $("#ocrProgressBar").style.width = `${Math.round(message.progress * 100)}%`;
-          $("#ocrStatus").textContent = sentenceCase(message.status || "Detecting text…");
-      });
+          status.update(`${sentenceCase(message.status || "Detecting text")} (${Math.round((message.progress || 0) * 100)}%)`);
+      };
+      const worker = await createOcrWorker();
       const result = await worker.recognize(page.source);
       page.words = (result.data.words || []).filter((word) => word.confidence > OCR_MIN_CONFIDENCE).map(wordBox);
       if (page === currentPage()) setTool("text");
       toast(`Detected ${page.words.length} text region${page.words.length === 1 ? "" : "s"}`);
     } catch (error) {
-      toast(`Text detection failed: ${error.message || error}`);
+      toast(`Text detection failed (OCR01): ${error.message || error}`);
     } finally {
-      await worker?.terminate();
+      ocrProgress = undefined;
+      status.stop();
       button.disabled = false;
       progress.hidden = true;
       $("#ocrProgressBar").style.width = "0";
@@ -814,28 +854,38 @@
   }
 
   async function saveOutput() {
+    if ($("#saveButton").disabled) return;
     if (state.kind === "pdf") return savePdf();
     if (!ensureCanExport()) return;
     const framed = $("#framedOutput").checked;
+    const status = track($("#saveButton"), "Saving PNG (1/1)", "PNG");
     try {
       const blob = await canvasBlob(exportImageCanvas(framed));
       downloadBlob(blob, outputName(framed ? "redacted-framed" : "redacted", "png"));
       toast("New PNG saved — original unchanged");
     } catch (error) {
-      toast(`Could not save PNG: ${error.message || error}`);
+      toast(`Could not save PNG (PNG01): ${error.message || error}`);
+    } finally {
+      status.stop();
+      updateExportControls();
     }
   }
 
   async function copyOutput() {
     if (!ensureCanExport()) return;
+    const status = track($("#copyButton"), "Preparing PNG (1/2)", "COPY");
     try {
       const framed = $("#framedOutput").checked;
       const blob = await canvasBlob(exportImageCanvas(framed));
       if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Clipboard image access is unavailable in this browser");
+      status.update("Copying PNG (2/2)");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       toast(`${framed ? "Framed" : "Redacted"} PNG copied`);
     } catch (error) {
-      toast(`${error.message || error}. Use Save PNG instead.`);
+      toast(`${error.message || error}. Use Save PNG instead (COPY01).`);
+    } finally {
+      status.stop();
+      updateExportControls();
     }
   }
 
@@ -850,15 +900,17 @@
     if (!ensureCanExport()) return;
     const button = $("#saveButton");
     button.disabled = true;
+    const status = track(button, "Preparing PDF (0/" + state.pages.length + ")", "PDF");
     try {
       const blob = await buildRedactedPdf((index) => {
-        button.textContent = `Saving ${index + 1} / ${state.pages.length}…`;
+        status.update(`Saving ${index + 1} / ${state.pages.length}`);
       });
       downloadBlob(blob, outputName("redacted", "pdf"));
       toast("New PDF saved — original unchanged");
     } catch (error) {
-      toast(`Could not save PDF: ${error.message || error}`);
+      toast(`Could not save PDF (PDF01): ${error.message || error}`);
     } finally {
+      status.stop();
       button.disabled = false;
       updateExportControls();
     }
@@ -881,36 +933,33 @@
     let font;
     let ocrWorker;
 
-    try {
-      for (const [index, page] of state.pages.entries()) {
-        onPage(index);
-        // Encrypted content cannot be copied as readable data, and a rotated page
-        // would turn the watermark sideways, so both are flattened as well.
-        const flatten = page.masks.length > 0 || original.isEncrypted || Boolean(watermark && page.rotated);
-        let target;
-        if (flatten) {
-          const flattened = await flattenPage(page, index);
-          const image = await output.embedPng(await canvasBytes(flattened));
-          target = output.addPage([page.widthPt, page.heightPt]);
-          target.drawImage(image, { x: 0, y: 0, width: page.widthPt, height: page.heightPt });
-          if (searchable) {
-            font ??= await output.embedFont(StandardFonts.Helvetica);
-            ocrWorker ??= await createOcrWorker();
-            await addSearchableText(target, flattened, page, font, ocrWorker);
-          }
-        } else {
-          // Extras are removed before copying because pdf-lib writes every copied
-          // object to the file, even ones no page refers to any more.
-          const originalPage = original.getPage(index);
-          PAGE_EXTRAS.forEach((key) => originalPage.node.delete(PDFName.of(key)));
-          const [copy] = await output.copyPages(original, [index]);
-          target = output.addPage(copy);
+    for (const [index, page] of state.pages.entries()) {
+      onPage(index);
+      // Encrypted content cannot be copied as readable data, and a rotated page
+      // would turn the watermark sideways, so both are flattened as well.
+      const flatten = page.masks.length > 0 || original.isEncrypted || Boolean(watermark && page.rotated);
+      let target;
+      if (flatten) {
+        const flattened = await flattenPage(page, index);
+        const image = await output.embedPng(await canvasBytes(flattened));
+        target = output.addPage([page.widthPt, page.heightPt]);
+        target.drawImage(image, { x: 0, y: 0, width: page.widthPt, height: page.heightPt });
+        if (searchable) {
+          font ??= await output.embedFont(StandardFonts.Helvetica);
+          ocrWorker ??= await createOcrWorker();
+          await addSearchableText(target, flattened, page, font, ocrWorker);
         }
-        if (watermark) stampPdfWatermark(target, watermark);
+      } else {
+        // Extras are removed before copying because pdf-lib writes every copied
+        // object to the file, even ones no page refers to any more.
+        const originalPage = original.getPage(index);
+        PAGE_EXTRAS.forEach((key) => originalPage.node.delete(PDFName.of(key)));
+        const [copy] = await output.copyPages(original, [index]);
+        target = output.addPage(copy);
       }
-    } finally {
-      await ocrWorker?.terminate();
+      if (watermark) stampPdfWatermark(target, watermark);
     }
+
 
     output.setProducer(PRODUCT_NAME);
     output.setCreator(PRODUCT_NAME);
@@ -925,15 +974,17 @@
     return flattened;
   }
 
-  async function createOcrWorker(logger) {
+  let detector;
+  let ocrProgress;
+  async function createOcrWorker() {
     if (!window.Tesseract) throw new Error("Searchable text needs the text detector, which could not load. Turn off Searchable and try again.");
-    return window.Tesseract.createWorker("eng", 1, {
+    return detector ??= window.Tesseract.createWorker("eng", 1, {
       workerPath: vendorUrl("tesseract-worker.min.js"),
       corePath: vendorUrl("ocr-core/"),
       langPath: vendorUrl("ocr-lang"),
       workerBlobURL: false,
       cacheMethod: "none",
-      logger,
+      logger: (message) => ocrProgress?.(message),
     });
   }
 
@@ -1207,6 +1258,8 @@
     if (currentPage().masks.length && !confirm("Replace this image and discard its redactions?")) return;
 
     const url = URL.createObjectURL(imageFile);
+    $("#loading").hidden = false;
+    const status = track($("#loadingLabel"), "Loading clipboard image (1/1)", "PASTE");
     try {
       state.pages = [newPage(imageToCanvas(await loadImage(url)))];
       state.filename = imageFile.name || "clipboard-image.png";
@@ -1214,8 +1267,10 @@
       await showPage(0);
       toast("Clipboard image loaded");
     } catch (error) {
-      toast(error.message || String(error));
+      toast("Could not paste image (PASTE01).");
     } finally {
+      status.stop();
+      $("#loading").hidden = true;
       URL.revokeObjectURL(url);
     }
   }
