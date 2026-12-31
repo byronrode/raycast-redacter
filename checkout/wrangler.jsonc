@@ -6,5 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
-  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/*.css"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.png", "**/*.ttf"], "fallthrough": true },
+  ],
 }

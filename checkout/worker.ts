@@ -1,4 +1,7 @@
 import page from "./index.html";
+import styles from "../website/style.css";
+import icon from "../website/public/icon.png";
+import font from "../assets/fonts/PlusJakartaSans.ttf";
 import { priceCents } from "../src/plan";
 import { CommerceError } from "./commerce";
 import { fetchCheckoutQuote } from "./pricing";
@@ -10,7 +13,13 @@ const headers = {
   "X-Robots-Tag": "noindex",
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+};
+// The marketing site's own files, at the paths its stylesheet expects.
+const assets: Record<string, [BodyInit, string]> = {
+  "/style.css": [styles, "text/css;charset=utf-8"],
+  "/icon.png": [icon, "image/png"],
+  "/assets/fonts/PlusJakartaSans.ttf": [font, "font/ttf"],
 };
 function json(body: unknown, status = 200, extra = {}) {
   return Response.json(body, { status, headers: { ...headers, ...extra } });
@@ -28,6 +37,15 @@ export default {
             headers: { ...headers, "Content-Type": "text/html;charset=utf-8" },
           },
         );
+      const asset = req.method === "GET" && assets[path];
+      if (asset)
+        return new Response(asset[0], {
+          headers: {
+            ...headers,
+            "Content-Type": asset[1],
+            "Cache-Control": "public, max-age=3600",
+          },
+        });
       const provider = yocoProvider(env, "test");
       if (!provider || !env.TEST_KEY) return json({}, 503);
       async function read(id: string) {

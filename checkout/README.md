@@ -23,6 +23,11 @@ never returns a licence. The receipt requires the original browser's secure
 cookie. It lasts 30 days or until a new checkout replaces it.
 The confirmation link is `/?result=success`. It grants nothing by itself.
 
+The page uses the marketing site's design. The Worker serves `website/style.css`,
+`website/public/icon.png` and `assets/fonts/PlusJakartaSans.ttf` unchanged.
+Add checkout styles to `website/style.css`, never to this page. The screenshots in `docs/checkout` show the deployed test
+page. Server replies after the start screen are fixtures. The license is not real.
+
 The subscription receives business events. The Worker ignores other products.
 The provider, signature tests, pricing and deployment scripts adapt the
 Rodehouse Field Notes implementation. The test launcher uses the date in

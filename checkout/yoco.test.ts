@@ -187,3 +187,20 @@ test(
       assert.throws(() => grant(change));
   },
 );
+test("checkout page uses the marketing site's design, not its own", () => {
+  const read = (path: string) =>
+    readFileSync(new URL(path, import.meta.url), "utf8");
+  const page = read("./index.html");
+  const site = read("../website/index.html");
+  const styles = read("../website/style.css");
+  assert.match(page, /<link rel="stylesheet" href="\/style\.css" \/>/);
+  assert.doesNotMatch(page, /<style|\sstyle=/);
+  for (const [, names] of page.matchAll(/class="([^"]+)"/g))
+    for (const name of names.split(" "))
+      assert.ok(
+        styles.includes("." + name),
+        `${name} is not in the site stylesheet`,
+      );
+  const mark = '<span class="mark" aria-hidden="true">▰</span>cloakshot';
+  assert.ok(page.includes(mark) && site.includes(mark));
+});
