@@ -12,7 +12,7 @@ test("the launch discount runs for exactly 48 hours on the server", () => {
   assert.equal(priceCents(start, PRODUCTION_LAUNCH), 9999);
   assert.match(
     offer(start, start).label,
-    /\$9\.99.*48-hour launch.*\$99\.99.*2 Jan 2027.*11:15:00 SAST/,
+    /\$9\.99.*48-hour launch.*\$99\.99.*2 Jan 2027.*11:15 SAST/,
   );
   assert.equal(offer(end - 1, start).remainingMs, 1);
   assert.equal(offer(end, start).label, "$99.99 once-off");

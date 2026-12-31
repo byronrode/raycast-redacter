@@ -8,6 +8,7 @@ import { fetchCheckoutQuote } from "./pricing";
 import { yocoProvider } from "./yoco";
 import { fulfil } from "./proof";
 import { buy } from "./buy";
+import { renderOffer } from "./offer";
 import { renderSite } from "./site";
 const origin = TEST_URL;
 const headers = {
@@ -45,24 +46,14 @@ export default {
         const checkout =
           path === "/checkout" ||
           (path === "/" && url.searchParams.has("result"));
-        const refresh =
-          current.remainingMs && !url.searchParams.has("result")
-            ? "<script>setTimeout(()=>location.reload()," +
-              current.remainingMs +
-              ');addEventListener("pageshow",e=>{if(e.persisted)location.reload()})</script>'
-            : "";
+        const html = {
+          headers: { ...headers, "Content-Type": "text/html;charset=utf-8" },
+        };
         if (checkout)
-          return new Response(
-            page
-              .replace("PRO_AMOUNT", current.price)
-              .replace("OFFER_DETAIL", current.detail)
-              .replace("</body>", refresh + "</body>"),
-            {
-              headers: {
-                ...headers,
-                "Content-Type": "text/html;charset=utf-8",
-              },
-            },
+          return renderOffer(
+            new Response(page, html),
+            current,
+            url.searchParams.get("result") !== "success",
           );
         if (!assets[path]) {
           const resource = await env.ASSETS.fetch(req);
@@ -71,18 +62,8 @@ export default {
             result.headers.set("X-Robots-Tag", "noindex");
             return result;
           }
-          const html = (await resource.text()).replace(
-            "</body>",
-            refresh + "</body>",
-          );
           return renderSite(
-            new Response(html, {
-              headers: {
-                ...headers,
-                "Content-Type": "text/html;charset=utf-8",
-              },
-            }),
-            current,
+            renderOffer(new Response(resource.body, html), current),
           );
         }
       }

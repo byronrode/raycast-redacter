@@ -25,7 +25,7 @@ export function offer(now: number, launch: number | null) {
   const cents = priceCents(now, launch);
   const price = dollars(cents);
   if (launch === null || cents === NORMAL_CENTS)
-    return { cents, price, label: normalLabel, detail: "", remainingMs: 0 };
+    return { cents, price, label: normalLabel, remainingMs: 0 };
   const end = launch + WINDOW_MS;
   const deadline = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Johannesburg",
@@ -34,14 +34,15 @@ export function offer(now: number, launch: number | null) {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
   }).format(end);
-  const detail = `48-hour launch price. Normally ${dollars(NORMAL_CENTS)}. Ends ${deadline} SAST.`;
+  const normal = dollars(NORMAL_CENTS);
+  const ends = deadline + " SAST";
   return {
     cents,
     price,
-    label: price + " once-off · " + detail,
-    detail,
+    label: `${price} once-off · 48-hour launch price. Normally ${normal}. Ends ${ends}.`,
+    normal,
+    ends,
     remainingMs: end - now,
   };
 }

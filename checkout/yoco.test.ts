@@ -190,7 +190,9 @@ test(
 test("checkout page uses the marketing site's design, not its own", () => {
   const read = (path: string) =>
     readFileSync(new URL(path, import.meta.url), "utf8");
-  const page = read("./index.html");
+  const start = Date.parse("2026-12-31T11:15:00+02:00");
+  const view = offerView(offer(start, start));
+  const page = read("./index.html") + view.normal + view.band;
   const site = read("../website/index.html");
   const styles = read("../website/style.css");
   assert.match(page, /<link rel="stylesheet" href="\/style\.css" \/>/);
@@ -206,7 +208,23 @@ test("checkout page uses the marketing site's design, not its own", () => {
 });
 
 import { buy } from "./buy";
-import { TEST_URL } from "../src/plan";
+import { offerView } from "./offer";
+import { offer, TEST_URL } from "../src/plan";
+
+test("the offer shows the normal price and server deadline, then disappears", () => {
+  const start = Date.parse("2026-12-31T11:15:00+02:00");
+  const end = Date.parse("2027-01-02T11:15:00+02:00");
+  const view = offerView(offer(start + 1000, start));
+  assert.match(view.normal, /<s>.*\$99\.99<\/s>/);
+  assert.match(view.band, /48-hour launch price.*47h 59m 59s left/);
+  assert.match(view.band, /Ends 2 Jan 2027, 11:15 SAST\..*Normal price \$99\.99\./);
+  assert.match(view.script, new RegExp(`Date\\.now\\(\\) \\+ ${end - start - 1000},`));
+  assert.deepEqual(offerView(offer(end, start)), {
+    normal: "",
+    band: "",
+    script: "",
+  });
+});
 
 test("Yoco receives only the server price, including at expiry", async (t) => {
   const start = Date.parse("2026-12-31T11:15:00+02:00");

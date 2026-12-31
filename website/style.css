@@ -325,6 +325,35 @@ h2 {
   margin-left: 12px;
   color: #7a826e;
 }
+.plans h3 > s {
+  margin-left: 12px;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  color: var(--muted);
+}
+.offer {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--green);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.offer-time {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.offer p {
+  margin: 2px 0 0;
+}
+.offer p > span {
+  display: inline-block;
+}
 .plans article > p:not(.plan-name) {
   font-size: 12px;
   color: #7c8470;
@@ -515,6 +544,14 @@ footer > a:last-child {
   background: #0b0b0f;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 [hidden] {
   display: none !important;
 }
