@@ -22,7 +22,7 @@ import {
   type PlanSummary,
 } from "./entitlement";
 import { getSelectedFilePath } from "./file-selection";
-import { FREE_DAILY_REDACTIONS, PRODUCT_NAME, priceLabel } from "./plan";
+import { FREE_DAILY_REDACTIONS, PRODUCT_NAME, normalLabel } from "./plan";
 import {
   PDF_MIME_TYPE,
   countPdfPages,
@@ -73,7 +73,9 @@ export default function RedactImage() {
               kind: mimeType === PDF_MIME_TYPE ? "pdf" : "image",
               entitlement,
               upgradeUrl: `raycast://extensions/${environment.ownerOrAuthorName}/${environment.extensionName}/manage-license`,
-              priceLabel: priceLabel(environment.isDevelopment),
+              priceLabel: environment.isDevelopment
+                ? "See current price in Manage License"
+                : normalLabel,
             },
             {
               onClose: cleanupSource,

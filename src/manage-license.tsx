@@ -14,6 +14,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import {
   getPlanSummary,
   removeLicense,
@@ -26,9 +27,71 @@ import {
   FREE_DAILY_REDACTIONS,
   FREE_PDF_PAGE_LIMIT,
   PRODUCT_NAME,
-  priceLabel,
+  normalLabel,
+  TEST_URL,
   WEBSITE_URL,
 } from "./plan";
+
+function usePriceLabel(enabled: boolean) {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const start = performance.now();
+    const report = () =>
+      setLabel(
+        `Checking the test price · Step 1 of 1 · ${Math.floor((performance.now() - start) / 1000)} s`,
+      );
+    report();
+    const progress = setInterval(report, 1000);
+    let expiry: NodeJS.Timeout | undefined;
+    async function load() {
+      try {
+        const response = await fetch(`${TEST_URL}/offer`, {
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(8000),
+          ]),
+          redirect: "error",
+        });
+        if (!response.ok) throw Error();
+        const { label, remainingMs } = (await response.json()) as {
+          label: unknown;
+          remainingMs: unknown;
+        };
+        if (
+          typeof label !== "string" ||
+          !label.length ||
+          label.length > 200 ||
+          /[\r\n<>[\]]/.test(label) ||
+          typeof remainingMs !== "number" ||
+          !Number.isSafeInteger(remainingMs) ||
+          remainingMs < 0
+        )
+          throw Error();
+        if (controller.signal.aborted) return;
+        // Subtract the full request duration so a slow response cannot extend the offer.
+        const remaining = remainingMs - (performance.now() - start);
+        setLabel(remainingMs && remaining <= 0 ? normalLabel : label);
+        if (remaining > 0)
+          expiry = setTimeout(() => setLabel(normalLabel), remaining);
+      } catch {
+        if (!controller.signal.aborted)
+          setLabel("Price unavailable. Check the test site. (P01)");
+      } finally {
+        clearInterval(progress);
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      clearInterval(progress);
+      clearTimeout(expiry);
+      setLabel("");
+    };
+  }, [enabled]);
+  return environment.isDevelopment ? label : normalLabel;
+}
 
 export default function ManageLicense() {
   useClipboardCleanup();
@@ -39,6 +102,9 @@ export default function ManageLicense() {
   } = usePromise(() => withProgress("Reading plan (1/1)", getPlanSummary), [], {
     failureToastOptions: { title: "Could not read plan (LIC02)" },
   });
+  const price = usePriceLabel(
+    environment.isDevelopment && !!plan && !plan.license,
+  );
 
   async function removeFromThisComputer() {
     const confirmed = await confirmAlert({
@@ -75,7 +141,7 @@ export default function ManageLicense() {
       isLoading={isLoading}
       markdown={
         plan
-          ? planMarkdown(plan)
+          ? planMarkdown(plan, price)
           : isLoading
             ? "Reading plan…"
             : "Could not read plan (LIC02)."
@@ -98,9 +164,13 @@ export default function ManageLicense() {
           ) : (
             <>
               <Action.OpenInBrowser
-                title={`Buy ${PRODUCT_NAME} Pro`}
+                title={
+                  environment.isDevelopment
+                    ? "Test Pro Checkout"
+                    : "View Pro Pricing"
+                }
                 icon={Icon.CreditCard}
-                url={`${WEBSITE_URL}/#pricing`}
+                url={`${environment.isDevelopment ? TEST_URL : WEBSITE_URL}/#pricing`}
               />
               <Action.Push
                 title="Enter License Key"
@@ -123,7 +193,10 @@ export default function ManageLicense() {
   );
 }
 
-function planMarkdown({ license, remainingToday }: PlanSummary): string {
+function planMarkdown(
+  { license, remainingToday }: PlanSummary,
+  price: string,
+): string {
   if (license) {
     const issued = new Date(license.issuedAt).toLocaleDateString();
     return `# ${PRODUCT_NAME} Pro
@@ -141,7 +214,9 @@ Licensed to **${license.email}** on ${issued}.
 
 Free exports include a small ${PRODUCT_NAME} watermark, and PDFs are limited to ${FREE_PDF_PAGE_LIMIT} pages.
 
-## Upgrade once, keep it forever — ${priceLabel(environment.isDevelopment)}
+## Upgrade once, keep it forever
+
+${environment.isDevelopment ? "Test checkout · " : ""}${price}
 
 - Unlimited image and PDF redactions
 - No watermark

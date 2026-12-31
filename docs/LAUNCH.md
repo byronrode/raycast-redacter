@@ -5,7 +5,7 @@ single-page Vite marketing site. No account or hosted editor is needed.
 
 ## Commercial model
 
-Approved: five branded free files per local day and USD 19.99 once-off for unlimited
+Approved: five branded free files per local day and a once-off Pro payment for unlimited
 unbranded use. Keep the source MIT licensed. Do not implement the proposed USD1
 per-shot option for launch: it adds payment and redemption friction to a quick
 clipboard workflow. A single lifetime tier is clearer and matches the approved
@@ -31,10 +31,13 @@ The sixth new file is preview-only. Reset is available only in development.
 ## Payment gate
 
 Use Rodehouse's Yoco hosted checkout in test mode on a separate Cloudflare Worker.
-Keep the production site closed. The preview launch in `src/plan.ts` starts at
-midnight SAST on 31 December 2026. Pro costs USD 9.99 for seven days, then
-USD 19.99 once. The production launch stays unset. Quote the USD price in
-rand on the server. Send Yoco the exact price in ZAR cents.
+Keep production closed. The preview uses Cloudflare time at deployment.
+Pro costs USD 9.99 for 48 hours, then USD 99.99 once. The production start stays unset.
+Set the normal price only in `src/plan.ts` (NORMAL_CENTS). The Worker supplies the
+deadline and price to the site, checkout and development extension. It rejects a
+stale price before sending the current rand amount to Yoco. Existing orders retain
+their signed amount. Yoco requires at least 30 minutes for a checkout. Orders
+created in the last 31 minutes can remain payable after the offer ends.
 
 Verify each webhook signature against the original request bytes and timestamp.
 Check the payment on the server. Match the test mode, completed status, payment ID,

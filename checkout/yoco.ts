@@ -72,7 +72,7 @@ export function yocoProvider(env: NodeJS.ProcessEnv, mode: "test") {
     name: "yoco",
     async checkout(
       order: { id: string },
-      plan: { currency: string; amountMinor: number },
+      plan: { currency: string; amountMinor: number; offerExpiry?: string },
       returnUrl: string,
     ) {
       if (plan.currency !== "ZAR")
@@ -98,6 +98,7 @@ export function yocoProvider(env: NodeJS.ProcessEnv, mode: "test") {
           },
           body: JSON.stringify({
             amount: plan.amountMinor,
+            expiresAt: plan.offerExpiry,
             currency: plan.currency,
             successUrl: redirect("success"),
             cancelUrl: redirect("cancelled"),

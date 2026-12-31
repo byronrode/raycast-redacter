@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { issueLicenseKey, parseLicenseKey } from "../src/license";
 import { TEST_PUBLIC_KEY } from "../src/test-public";
-import { priceCents } from "../src/plan";
+import { NORMAL_CENTS } from "../src/plan";
 import { CommerceError } from "./commerce";
 
 function mac(body: string, key: string) {
@@ -9,8 +9,13 @@ function mac(body: string, key: string) {
     .update("cloakshot-pro:test:" + body)
     .digest("base64url");
 }
-export function reference(amount: number, key: string, now = Date.now()) {
-  const body = [randomUUID(), now, priceCents(now), amount].join("_");
+export function reference(
+  amount: number,
+  key: string,
+  cents = NORMAL_CENTS,
+  now = Date.now(),
+) {
+  const body = [randomUUID(), now, cents, amount].join("_");
   return body + "_" + mac(body, key);
 }
 export function fulfil(
@@ -24,7 +29,7 @@ export function fulfil(
   const body = [id, time, usd, amount].join("_");
   if (
     ref !== body + "_" + mac(body, key) ||
-    Number(usd) !== priceCents(Number(time)) ||
+    !Number.isSafeInteger(Number(usd)) ||
     data.id !== checkout ||
     data.processingMode !== "test" ||
     data.metadata?.product !== "cloakshot-pro" ||

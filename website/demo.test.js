@@ -1,4 +1,3 @@
-import { priceCents, PREVIEW_LAUNCH, PRODUCTION_LAUNCH } from "../src/plan.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -138,9 +137,6 @@ function playbackFixture() {
     document,
     matchMedia: () => reducedMotion,
     demoStepAt,
-    priceCents,
-    PREVIEW_LAUNCH,
-    PRODUCTION_LAUNCH,
     getAvailability: () => ({}),
   });
   return {
