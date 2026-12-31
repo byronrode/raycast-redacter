@@ -168,17 +168,24 @@ export async function startEditorSession(
           join(assets, "editor.js"),
           "text/javascript; charset=utf-8",
         );
+      } else if (route === `${prefix}/pdf-worker.mjs`) {
+        await sendAsset(
+          response,
+          join(assets, "pdf-worker.mjs"),
+          "text/javascript; charset=utf-8",
+        );
       } else if (route === `${prefix}/pdf-resources`) {
         const files: Record<string, string> = {};
-        for (const [kind, folder] of Object.entries({
-          cMapUrl: "pdfjs-cmaps",
-          standardFontDataUrl: "pdfjs-standard-fonts",
-          wasmUrl: "pdfjs-wasm",
-        })) {
+        for (const folder of [
+          "pdfjs-cmaps",
+          "pdfjs-standard-fonts",
+          "pdfjs-wasm",
+          "pdfjs-iccs",
+        ]) {
           const directory = join(vendor, folder);
           for (const name of await readdir(directory)) {
-            if (/\.(bcmap|ttf|pfb|wasm)$/.test(name))
-              files[`${kind}/${name}`] = await readFile(
+            if (/\.(bcmap|ttf|pfb|wasm|icc)$/.test(name))
+              files[`${folder}/${name}`] = await readFile(
                 join(directory, name),
                 "base64",
               );

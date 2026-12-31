@@ -101,7 +101,7 @@
     if (!currentPage()?.source) throw new Error("The file could not be rendered.");
     $("#loading").hidden = false;
     progress.update("Starting text detection (3/4)");
-    await createOcrWorker();
+    await prepareTextDetection();
     await document.fonts.ready;
     progress.update("Checking plan (4/4)");
     const ready = await fetch("./ready", { method: "POST" });
@@ -114,6 +114,24 @@
     }
     bindControls();
     $("#loading").hidden = true;
+  }
+
+  async function prepareTextDetection() {
+    let timer;
+    try {
+      await Promise.race([
+        loadScript("./vendor/tesseract.min.js").then(() => createOcrWorker()),
+        new Promise((_, reject) => { timer = setTimeout(reject, 15000); })
+      ]);
+    } catch {
+      $("#detectTextButton").disabled = true;
+      $('[data-tool="text"]').hidden = true;
+      $("#searchableOutput").checked = false;
+      $("#searchableOutput").disabled = true;
+      $("#ocrError").hidden = false;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function newPage(source, details = {}) {
@@ -138,24 +156,21 @@
   }
 
   async function loadPdf() {
-    const [pdfjs, bytes, resources] = await Promise.all([
+    const [pdfjs, bytes] = await Promise.all([
       import("./vendor/pdf.min.mjs"),
       fetch("./source").then((response) => {
         if (!response.ok) throw new Error("The PDF could not be read.");
         return response.arrayBuffer();
       }),
-      fetch("./pdf-resources").then((response) => response.json()),
       loadScript("./vendor/pdf-lib.min.js")
     ]);
-    pdfjs.GlobalWorkerOptions.workerSrc = vendorUrl("pdf.worker.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("./pdf-worker.mjs", location.href).href;
     state.pdfBytes = bytes;
     // pdf.js hands the buffer it receives to its worker, which empties it, so it
     // gets a copy and the original bytes stay available for export.
     state.pdf = await pdfjs.getDocument({
       data: bytes.slice(0),
-      useWorkerFetch: false,
-      BinaryDataFactory: pdfResourceFactory(resources),
-      isEvalSupported: false
+      ...pdfOptions()
     }).promise;
 
     const pageNumbers = Array.from({ length: state.pdf.numPages }, (_, index) => index + 1);
@@ -166,14 +181,14 @@
     }));
   }
 
-  // PDF.js requests fresh bytes when an evicted page is rendered again.
-  function pdfResourceFactory(resources) {
-    return class {
-      async fetch({ kind, filename }) {
-        const encoded = resources[`${kind}/${filename}`];
-        if (!encoded) throw new Error("Missing PDF resource (PDF03).");
-        return Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
-      }
+  function pdfOptions() {
+    return {
+      useWorkerFetch: true,
+      wasmUrl: vendorUrl("pdfjs-wasm/"),
+      iccUrl: vendorUrl("pdfjs-iccs/"),
+      cMapUrl: vendorUrl("pdfjs-cmaps/"),
+      standardFontDataUrl: vendorUrl("pdfjs-standard-fonts/"),
+      isEvalSupported: false
     };
   }
 
@@ -978,13 +993,17 @@
   let ocrProgress;
   async function createOcrWorker() {
     if (!window.Tesseract) throw new Error("Searchable text needs the text detector, which could not load. Turn off Searchable and try again.");
-    return detector ??= window.Tesseract.createWorker("eng", 1, {
-      workerPath: vendorUrl("tesseract-worker.min.js"),
-      corePath: vendorUrl("ocr-core/"),
-      langPath: vendorUrl("ocr-lang"),
-      workerBlobURL: false,
-      cacheMethod: "none",
-      logger: (message) => ocrProgress?.(message),
+    // Tesseract 5 reports language initialization failures only via errorHandler.
+    return detector ??= new Promise((resolve, reject) => {
+      window.Tesseract.createWorker("eng", 1, {
+        workerPath: vendorUrl("tesseract-worker.min.js"),
+        corePath: vendorUrl("ocr-core/"),
+        langPath: vendorUrl("ocr-lang"),
+        workerBlobURL: false,
+        cacheMethod: "none",
+        logger: (message) => ocrProgress?.(message),
+        errorHandler: reject,
+      }).then(resolve, reject);
     });
   }
 
