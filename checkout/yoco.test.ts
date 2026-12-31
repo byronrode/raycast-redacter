@@ -204,3 +204,56 @@ test("checkout page uses the marketing site's design, not its own", () => {
   const mark = '<span class="mark" aria-hidden="true">▰</span>cloakshot';
   assert.ok(page.includes(mark) && site.includes(mark));
 });
+
+import { buy } from "./buy";
+import { TEST_URL } from "../src/plan";
+
+test("Yoco receives only the server price, including at expiry", async (t) => {
+  const start = Date.parse("2026-12-31T11:15:00+02:00");
+  const end = Date.parse("2027-01-02T11:15:00+02:00");
+  let now = start;
+  t.mock.method(Date, "now", () => now);
+  const payments: {
+    amount: number;
+    currency: string;
+    expiresAt?: string;
+    successUrl: string;
+  }[] = [];
+  let crossBoundary = false;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.startsWith("https://api.coinbase.com/")) {
+      if (crossBoundary) now = end;
+      return Response.json({
+        data: { currency: "USD", rates: { ZAR: "18.053957666666666" } },
+      });
+    }
+    assert.equal(url, "https://payments.yoco.com/api/checkouts");
+    const request = JSON.parse(String(init.body));
+    payments.push(request);
+    return Response.json({
+      ...request,
+      id: "ch_fixture",
+      processingMode: "test",
+      redirectUrl: "https://c.yoco.com/checkout/ch_fixture",
+    });
+  });
+  const provider = yocoProvider(env, "test")!;
+  const submit = (displayed: string) => buy(provider, key, start, displayed);
+  await assert.rejects(submit("1"), { status: 409 });
+  await submit("999");
+  assert.equal(payments[0].expiresAt, new Date(end).toISOString());
+  assert.equal(payments[0].successUrl, TEST_URL + "/checkout?result=success");
+  now = end - 1;
+  crossBoundary = true;
+  await assert.rejects(submit("999"), { status: 409 });
+  await assert.rejects(submit("999"), { status: 409 });
+  await submit("9999");
+  assert.deepEqual(
+    payments.map((p) => [p.currency, p.amount]),
+    [
+      ["ZAR", 18036],
+      ["ZAR", 180522],
+    ],
+  );
+  assert.equal(payments[1].expiresAt, undefined);
+});

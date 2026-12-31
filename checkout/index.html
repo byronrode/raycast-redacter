@@ -10,7 +10,7 @@
   </head>
   <body>
     <nav aria-label="Main navigation">
-      <a class="wordmark" href="https://cloakshot.app"
+      <a class="wordmark" href="/"
         ><span class="mark" aria-hidden="true">▰</span>cloakshot<span
           class="dot"
           >.</span
@@ -30,8 +30,9 @@
               <p class="plan-name">PRO</p>
               <div id="plan">
                 <h3>
-                  <strong id="pro-price">$PRICE</strong><span>once-off</span>
+                  <strong id="pro-price">PRO_AMOUNT</strong><span>once-off</span>
                 </h3>
+                <p class="sublede" id="offer">OFFER_DETAIL</p>
                 <ul>
                   <li>Unlimited shots, every day</li>
                   <li>No Cloakshot label or watermark</li>
@@ -65,7 +66,7 @@
       </section>
     </main>
     <footer>
-      <a class="wordmark" href="https://cloakshot.app"
+      <a class="wordmark" href="/"
         >cloakshot<span class="dot">.</span></a
       >
       <p>Images & PDFs · Processed locally</p>
@@ -189,6 +190,10 @@
       const result = new URLSearchParams(location.search).get("result");
       const check = result === "success";
       buy.onclick = () => run(check);
+      if (!result && new URLSearchParams(location.search).has("buy")) {
+        history.replaceState(null, "", "/checkout");
+        run(false);
+      }
       if (check) {
         plan.hidden = true;
         buy.textContent = "Check again";

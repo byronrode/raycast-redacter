@@ -1,9 +1,5 @@
 import { getAvailability } from "./availability.js";
 import { demoStepAt } from "./demo-timeline.js";
-import { priceCents, PREVIEW_LAUNCH, PRODUCTION_LAUNCH } from "../src/plan.ts";
-const launch = import.meta.env.DEV ? PREVIEW_LAUNCH : PRODUCTION_LAUNCH;
-document.querySelector("#pro-price").textContent =
-  `$${(priceCents(Date.now(), launch) / 100).toFixed(2)}`;
 const availability = getAvailability({
   enabled: import.meta.env.VITE_RAYCAST_AVAILABLE,
   storeUrl: import.meta.env.VITE_RAYCAST_STORE_URL,

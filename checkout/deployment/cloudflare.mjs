@@ -29,9 +29,26 @@ const env = {
 };
 delete env.CLOUDFLARE_API_KEY;
 delete env.CLOUDFLARE_EMAIL;
+const args = process.argv.slice(2);
+if (args[0] === "deploy") {
+  execFileSync("npm", ["--prefix", "../website", "run", "build"], {
+    stdio: "inherit",
+  });
+  if (args.includes("--start-offer")) {
+    args.splice(args.indexOf("--start-offer"), 1);
+    const response = await fetch(
+      "https://cloakshot-yoco-test.rodehouse.workers.dev/",
+      { signal: AbortSignal.timeout(8000) },
+    );
+    const start = Date.parse(response.headers.get("date"));
+    if (!response.ok || !Number.isFinite(start))
+      throw Error("Cloudflare time unavailable");
+    args.push("--var", "PREVIEW_START:" + new Date(start).toISOString());
+  }
+}
 const result = spawnSync(
   process.execPath,
-  ["node_modules/wrangler/bin/wrangler.js", ...process.argv.slice(2)],
+  ["node_modules/wrangler/bin/wrangler.js", ...args],
   { env, stdio: "inherit" },
 );
 process.exit(result.status ?? 1);

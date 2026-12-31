@@ -14,7 +14,7 @@ Text detection runs locally in the browser with bundled Tesseract.js, its worker
 
 ## Plans
 
-|            | Free                             | Pro ($19 once-off)                        |
+|            | Free                             | Pro (once-off)                            |
 | ---------- | -------------------------------- | ----------------------------------------- |
 | Redactions | 5 per day                        | Unlimited                                 |
 | Watermark  | Small Cloakshot badge on exports | None                                      |

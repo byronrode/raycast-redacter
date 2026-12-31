@@ -3,23 +3,45 @@ export const FREE_DAILY_REDACTIONS = 5;
 export const FREE_PDF_PAGE_LIMIT = 3;
 export const WEBSITE_URL = "https://cloakshot.app";
 
-export const PREVIEW_LAUNCH = Date.parse("2026-12-31T00:00:00+02:00");
+export const TEST_URL = "https://cloakshot-yoco-test.rodehouse.workers.dev";
 export const PRODUCTION_LAUNCH: number | null = null;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+export const NORMAL_CENTS = 9999;
+const LAUNCH_CENTS = 999;
+const WINDOW_MS = 48 * 60 * 60 * 1000;
 
-export function priceCents(
-  now = Date.now(),
-  launch: number | null = PREVIEW_LAUNCH,
-) {
-  return launch !== null && now >= launch && now < launch + WEEK_MS
-    ? 999
-    : 1999;
+export function dollars(cents: number) {
+  return "$" + (cents / 100).toFixed(2);
+}
+export const normalLabel = dollars(NORMAL_CENTS) + " once-off";
+
+export function priceCents(now: number, launch: number | null) {
+  return launch !== null && now >= launch && now < launch + WINDOW_MS
+    ? LAUNCH_CENTS
+    : NORMAL_CENTS;
 }
 
-export function priceLabel(isDevelopment: boolean) {
-  const cents = priceCents(
-    Date.now(),
-    isDevelopment ? PREVIEW_LAUNCH : PRODUCTION_LAUNCH,
-  );
-  return `$${(cents / 100).toFixed(2)} once-off`;
+// Only the server selects a price. Clients use the remaining duration to refresh.
+export function offer(now: number, launch: number | null) {
+  const cents = priceCents(now, launch);
+  const price = dollars(cents);
+  if (launch === null || cents === NORMAL_CENTS)
+    return { cents, price, label: normalLabel, detail: "", remainingMs: 0 };
+  const end = launch + WINDOW_MS;
+  const deadline = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Johannesburg",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(end);
+  const detail = `48-hour launch price. Normally ${dollars(NORMAL_CENTS)}. Ends ${deadline} SAST.`;
+  return {
+    cents,
+    price,
+    label: price + " once-off · " + detail,
+    detail,
+    remainingMs: end - now,
+  };
 }
