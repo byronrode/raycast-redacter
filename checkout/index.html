@@ -50,7 +50,7 @@
                 id="license"
                 readonly
                 hidden
-                rows="7"
+                rows="1"
                 aria-label="Test license"
               ></textarea>
               <button class="button primary" id="buy">Buy Pro</button>
@@ -100,6 +100,13 @@
         note.textContent = detail;
         note.hidden = !detail;
       }
+      function fitLicense() {
+        box.style.height = "auto";
+        box.style.height =
+          box.scrollHeight + box.offsetHeight - box.clientHeight + "px";
+      }
+      addEventListener("resize", fitLicense);
+      document.fonts.ready.then(fitLicense);
       async function run(check) {
         const start = Date.now(),
           elapsed = () => Math.floor((Date.now() - start) / 1000);
@@ -135,6 +142,7 @@
             }
             box.value = data.license;
             box.hidden = copy.hidden = false;
+            fitLicense();
             say(
               "Payment confirmed.",
               "Copy your license. In Raycast, open Manage License, choose Enter License Key, and paste it.",

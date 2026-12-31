@@ -589,6 +589,7 @@ textarea {
   line-height: 1.6;
   word-break: break-all;
   resize: none;
+  overflow: hidden;
 }
 textarea:focus-visible {
   outline: 3px solid #637c25;
