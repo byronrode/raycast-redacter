@@ -1,3 +1,6 @@
+import { TEST_BUILD } from "./build-target";
+import { withProgress } from "./progress";
+import { useClipboardCleanup } from "./use-clipboard-cleanup";
 import { useEffect, useRef, useState } from "react";
 import {
   Action,
@@ -5,11 +8,12 @@ import {
   Form,
   Icon,
   LaunchType,
+  environment,
   Toast,
   launchCommand,
   showToast,
 } from "@raycast/api";
-import { useForm, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { basename } from "node:path";
 import { readClipboardImage } from "./clipboard-image";
 import {
@@ -19,7 +23,7 @@ import {
   type PlanSummary,
 } from "./entitlement";
 import { getSelectedFilePath } from "./file-selection";
-import { FREE_DAILY_REDACTIONS, PRODUCT_NAME, PRO_PRICE } from "./plan";
+import { FREE_DAILY_REDACTIONS, PRODUCT_NAME, normalLabel } from "./plan";
 import {
   PDF_MIME_TYPE,
   countPdfPages,
@@ -31,9 +35,14 @@ import { openEditor } from "./editor-server";
 type FormValues = { image: string[] };
 
 export default function RedactImage() {
+  useClipboardCleanup();
   const [isOpening, setIsOpening] = useState(false);
   const selectionChanged = useRef(false);
-  const { data: plan, revalidate: refreshPlan } = usePromise(getPlanSummary);
+  const { data: plan, revalidate: refreshPlan } = usePromise(
+    () => withProgress("Reading plan (1/1)", getPlanSummary),
+    [],
+    { failureToastOptions: { title: "Could not read plan (LIC02)" } },
+  );
 
   async function openSource(sourcePath: string, cleanup?: () => Promise<void>) {
     let sessionReady = false;
@@ -45,34 +54,40 @@ export default function RedactImage() {
     };
     setIsOpening(true);
     try {
-      const mimeType = await validateSource(sourcePath);
-      const pageCount =
-        mimeType === PDF_MIME_TYPE
-          ? await countPdfPages(sourcePath)
-          : undefined;
-      const fileId = await fingerprintFile(sourcePath);
-      let entitlement = await previewEntitlement(fileId, pageCount);
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Opening private editor…",
-      });
-      await openEditor(
-        sourcePath,
-        mimeType,
-        {
-          filename: basename(sourcePath),
-          kind: mimeType === PDF_MIME_TYPE ? "pdf" : "image",
-          entitlement,
-          upgradeUrl: "./upgrade",
-          priceLabel: PRO_PRICE.label,
-        },
-        {
-          onClose: cleanupSource,
-          onReady: async () => {
-            entitlement = await claimEntitlement(fileId, pageCount);
-            return { entitlement };
-          },
-          onUpgrade: openManageLicense,
+      const entitlement = await withProgress(
+        "Checking file (1/4)",
+        async (update) => {
+          const mimeType = await validateSource(sourcePath);
+          const pageCount =
+            mimeType === PDF_MIME_TYPE
+              ? await countPdfPages(sourcePath)
+              : undefined;
+          update("Checking allowance (2/4)");
+          const fileId = await fingerprintFile(sourcePath);
+          let entitlement = await previewEntitlement(fileId, pageCount);
+          update("Opening private editor (3/4)");
+          await openEditor(
+            sourcePath,
+            mimeType,
+            {
+              filename: basename(sourcePath),
+              kind: mimeType === PDF_MIME_TYPE ? "pdf" : "image",
+              entitlement,
+              upgradeUrl: `raycast://extensions/${environment.ownerOrAuthorName}/${environment.extensionName}/manage-license`,
+              priceLabel: TEST_BUILD
+                ? "See current price in Manage License"
+                : normalLabel,
+            },
+            {
+              onClose: cleanupSource,
+              onReady: async () => {
+                update("Confirming plan (4/4)");
+                entitlement = await claimEntitlement(fileId, pageCount);
+                return { entitlement };
+              },
+            },
+          );
+          return entitlement;
         },
       );
       sessionReady = true;
@@ -94,11 +109,7 @@ export default function RedactImage() {
       }
     } catch (error) {
       if (!sessionReady) await cleanupSource().catch(() => undefined);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open file",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Could not open file (OPEN01)" });
     } finally {
       setIsOpening(false);
     }
@@ -106,14 +117,13 @@ export default function RedactImage() {
 
   async function openClipboardImage() {
     try {
-      const clipboardImage = await readClipboardImage();
+      const clipboardImage = await withProgress(
+        "Reading clipboard (1/1)",
+        readClipboardImage,
+      );
       await openSource(clipboardImage.path, clipboardImage.cleanup);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "No clipboard image",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "No clipboard image (OPEN01)" });
     }
   }
 
@@ -145,7 +155,6 @@ export default function RedactImage() {
   return (
     <Form
       isLoading={isOpening}
-      navigationTitle={footerTitle(plan)}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -174,6 +183,7 @@ export default function RedactImage() {
         </ActionPanel>
       }
     >
+      <Form.Description title="Plan" text={planLabel(plan)} />
       <Form.Description text="Choose an image or PDF, or press ⌘/Ctrl+V to use a clipboard image. Export creates a new file and never overwrites the source." />
       <Form.FilePicker
         {...itemProps.image}
@@ -190,15 +200,23 @@ export default function RedactImage() {
   );
 }
 
-function footerTitle(plan: PlanSummary | undefined): string {
+function planLabel(plan: PlanSummary | undefined): string {
   if (!plan) return PRODUCT_NAME;
   if (plan.license) return `${PRODUCT_NAME} Pro`;
   return `${PRODUCT_NAME} Free · ${plan.remainingToday} of ${FREE_DAILY_REDACTIONS} left today`;
 }
 
 async function openManageLicense() {
-  await launchCommand({
-    name: "manage-license",
-    type: LaunchType.UserInitiated,
-  });
+  try {
+    await withProgress("Opening Manage License (1/1)", () =>
+      launchCommand({
+        name: "manage-license",
+        type: LaunchType.UserInitiated,
+      }),
+    );
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could not open Manage License (LIC01)",
+    });
+  }
 }

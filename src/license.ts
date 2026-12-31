@@ -57,10 +57,11 @@ export function issueLicenseKey(
   email: string,
   privateKey: string,
   issuedAt = new Date(),
+  id: string = randomUUID(),
 ): string {
   const license: License = {
     version: LICENSE_VERSION,
-    id: randomUUID(),
+    id,
     email,
     issuedAt: issuedAt.toISOString(),
   };

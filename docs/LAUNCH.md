@@ -5,7 +5,7 @@ single-page Vite marketing site. No account or hosted editor is needed.
 
 ## Commercial model
 
-Approved: five branded free files per local day and USD19 once-off for unlimited
+Approved: five branded free files per local day and a once-off Pro payment for unlimited
 unbranded use. Keep the source MIT licensed. Do not implement the proposed USD1
 per-shot option for launch: it adds payment and redemption friction to a quick
 clipboard workflow. A single lifetime tier is clearer and matches the approved
@@ -26,23 +26,33 @@ npm run site:build
 Open the distribution build in Raycast. Verify a new image, clipboard input,
 redaction, undo, all frame backgrounds, PNG copy/save, and redacted PDF export.
 Free usage counts distinct files on open; reopening today's file costs nothing.
-The sixth new file is preview-only. Reset is available only in development.
+The sixth new file is preview-only. Only the test package offers a usage reset.
 
 ## Payment gate
 
-Use Rodehouse's Peach Payments account. Verify that this merchant is active and
-can settle the advertised currency, then configure Hosted Checkout and validate
-payment status server-side before issuing an Ed25519 license. Match the paid
-amount, currency, product and reference. Fulfillment must be idempotent. Never
-trust a browser redirect as payment proof. Preserve license retrieval on retry.
-Do not ship a private signing key or a simulated checkout. The old simulation
-key is revoked; existing simulated licenses no longer activate Pro.
+Use Rodehouse's Yoco hosted checkout in test mode on a separate Cloudflare Worker.
+Keep production closed. The preview uses Cloudflare time at deployment.
+Pro costs USD 9.99 for 48 hours, then USD 99.99 once. The production start stays unset.
+Set the normal price only in `src/plan.ts` (NORMAL_CENTS). The Worker supplies the
+deadline and price to the site, checkout and test extension. It rejects a
+stale price before sending the current rand amount to Yoco. Existing orders retain
+their signed amount. Yoco requires at least 30 minutes for a checkout. Orders
+created in the last 31 minutes can remain payable after the offer ends.
 
-Until verified, keep checkout visibly disabled. The production signing key is
-stored outside this repository and must be provisioned to the payment backend
-through secret input, never process arguments or logs.
+Verify each webhook signature against the original request bytes and timestamp.
+Check the payment on the server. Match the test mode, completed status, payment ID,
+amount, currency, product and order reference. Never trust the browser redirect.
+Return the same licence on retry. Duplicate notifications must never issue a second licence.
+
+Sign only with the separate test Ed25519 key. Keep private keys out of Git, logs
+and client bundles. Only the separate Cloakshot Test package trusts the test key.
+A production package always trusts only the production key, even when imported.
+The activation link uses the same verification and storage as manual entry.
+
 
 ## Raycast Store
+
+Use `extensions/cloakshot-redact-images-pdfs/` for the Store copy of the root extension. Keep `checkout/` and `website/` out of that copy.
 
 Official requirements: https://developers.raycast.com/basics/prepare-an-extension-for-store
 and https://manual.raycast.com/extensions-guidelines . The extension must be

@@ -19,9 +19,12 @@ jobs:
             website/package-lock.json
       - run: npm ci --include=optional
       - run: npm test
+      - run: node_modules/.bin/tsx --test checkout/yoco.test.ts
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
       - run: npm --prefix website ci --include=optional
       - run: npm --prefix website test
       - run: npm run site:build
+      - run: npm run package:production
+      - run: npm run package:test

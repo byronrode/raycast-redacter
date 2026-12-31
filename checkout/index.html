@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cloakshot Pro — Test checkout</title>
+    <meta name="theme-color" content="#f6f3ec" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav aria-label="Main navigation">
+      <a class="wordmark" href="/"
+        ><span class="mark" aria-hidden="true">▰</span>cloakshot<span
+          class="dot"
+          >.</span
+        ></a
+      >
+      <div><span class="nav-action">Yoco test mode</span></div>
+    </nav>
+    <main>
+      <section class="hero checkout">
+        <div class="intro" role="status">
+          <h1 id="title">Cloakshot Pro.</h1>
+          <p class="lede" id="lede">
+            Use a Yoco test card. No money will move.
+          </p>
+        </div>
+        <div class="pricing" id="panel">
+          <div class="plans">
+            <article class="pro">
+              <p class="plan-name">PRO</p>
+              <div id="plan">
+                <h3><strong id="pro-price"></strong><span>once-off</span></h3>
+                <ul>
+                  <li>Unlimited shots, every day</li>
+                  <li>No Cloakshot label or watermark</li>
+                  <li>PDFs of any length</li>
+                  <li>Optional searchable PDF exports</li>
+                  <li>A license that works offline</li>
+                </ul>
+              </div>
+              <div id="working" hidden>
+                <div class="progress-label">
+                  <span id="step" role="status"></span
+                  ><span id="elapsed"></span>
+                </div>
+                <progress max="3" aria-labelledby="step"></progress>
+              </div>
+              <button class="button primary" id="buy">Buy Pro</button>
+              <a class="button primary" id="pay" hidden></a>
+              <div class="sublede" id="note" role="status" hidden></div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="pricing setup" id="setup" hidden>
+        <div class="plans">
+          <article>
+            <h2 class="step-title">
+              <span class="step-number">1</span>Install Cloakshot
+            </h2>
+            <!--INSTALL-->
+          </article>
+          <article>
+            <h2 class="step-title">
+              <span class="step-number">2</span>Activate Pro
+            </h2>
+            <div class="sublede">
+              Raycast opens and asks you to confirm. Your license is already
+              filled in.
+            </div>
+            <a class="button primary" id="activate">Activate Pro</a>
+          </article>
+        </div>
+        <div class="license-key">
+          <div>
+            <h3>Your license key</h3>
+            <div class="sublede" id="key-help" role="status">
+              You need this only if Activate Pro does not work, or if you paid
+              on another device. In Raycast, open Manage License, choose Enter
+              License Key and paste it.
+            </div>
+          </div>
+          <div>
+            <textarea
+              id="license"
+              readonly
+              hidden
+              rows="1"
+              aria-label="Test license"
+            ></textarea>
+            <button class="button outline" id="copy" hidden>
+              Copy test license
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="wordmark" href="/">cloakshot<span class="dot">.</span></a>
+      <p>Images & PDFs · Processed locally</p>
+      <span class="footer-name">© Cloakshot</span>
+    </footer>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const [title, lede, plan, working, step, elapsedLabel] = [
+        "title",
+        "lede",
+        "plan",
+        "working",
+        "step",
+        "elapsed",
+      ].map($);
+      const [box, buy, pay, copy, note] = [
+        "license",
+        "buy",
+        "pay",
+        "copy",
+        "note",
+      ].map($);
+      const bar = document.querySelector("progress");
+      const startTitle = title.textContent;
+      const startLede = lede.textContent;
+      const price = Math.round(
+        Number($("pro-price").textContent.match(/[0-9.]+/)[0]) * 100,
+      );
+      function say(heading, text, detail = "") {
+        title.textContent = heading;
+        lede.textContent = text;
+        note.textContent = detail;
+        note.hidden = !detail;
+      }
+      function fitLicense() {
+        box.style.height = "auto";
+        box.style.height =
+          box.scrollHeight + box.offsetHeight - box.clientHeight + "px";
+      }
+      addEventListener("resize", fitLicense);
+      document.fonts.ready.then(fitLicense);
+      async function run(check) {
+        const start = Date.now(),
+          elapsed = () => Math.floor((Date.now() - start) / 1000);
+        const update = () => (elapsedLabel.textContent = elapsed() + " s");
+        if (check)
+          say("Confirming your payment.", "Your license will appear here.");
+        else say(startTitle, startLede);
+        step.textContent = check
+          ? "Step 3 of 3 · Checking your payment"
+          : "Step 1 of 3 · Getting your price in rand";
+        bar.value = check ? 2 : 0.5;
+        buy.hidden = true;
+        working.hidden = false;
+        update();
+        const timer = setInterval(update, 500);
+        try {
+          const res = await fetch(check ? "/receipt" : "/buy", {
+            method: "POST",
+            body: String(price),
+            signal: AbortSignal.timeout(22000),
+          });
+          if (!res.ok) throw Error(String(res.status));
+          const data = await res.json();
+          if (check) {
+            if (!data.license) {
+              say(
+                "Payment not confirmed yet.",
+                "Check again here. Do not pay twice.",
+                "Code P02",
+              );
+              buy.hidden = false;
+              return;
+            }
+            $("activate").href =
+              "raycast://extensions/TEST_EXTENSION/manage-license?context=" +
+              encodeURIComponent(JSON.stringify({ licenseKey: data.license }));
+            $("panel").hidden = true;
+            $("setup").hidden = false;
+            box.value = data.license;
+            box.hidden = copy.hidden = false;
+            fitLicense();
+            say(
+              "Payment confirmed.",
+              "Two steps on your computer and every shot is unlimited. Already installed? Go to step 2.",
+            );
+          } else {
+            pay.href = data.url;
+            pay.textContent =
+              "Pay R" + (data.amount / 100).toFixed(2) + " on Yoco";
+            pay.hidden = false;
+            say(
+              startTitle,
+              startLede,
+              "Step 2 of 3 · Yoco brings you back here for your license.",
+            );
+          }
+        } catch (e) {
+          const code = e.name === "TimeoutError" ? "T01" : "P01";
+          if (e.message === "409") {
+            say(
+              "The price changed.",
+              "Reload to see the new price.",
+              "Code P03",
+            );
+            buy.textContent = "Reload";
+            buy.onclick = () => location.reload();
+          } else {
+            if (check)
+              say(
+                "We could not check your payment.",
+                "Check again here. Do not pay twice.",
+                "Code " + code + " · " + elapsed() + " s",
+              );
+            else
+              say(
+                "Checkout did not open.",
+                "You have not paid. Try again.",
+                "Code " + code + " · " + elapsed() + " s",
+              );
+            buy.textContent = check ? "Check again" : "Try again";
+          }
+          buy.hidden = false;
+        } finally {
+          clearInterval(timer);
+          working.hidden = true;
+        }
+      }
+      const result = new URLSearchParams(location.search).get("result");
+      const check = result === "success";
+      buy.onclick = () => run(check);
+      if (!result && new URLSearchParams(location.search).has("buy")) {
+        history.replaceState(null, "", "/checkout");
+        run(false);
+      }
+      if (check) {
+        plan.hidden = true;
+        buy.textContent = "Check again";
+        run(true);
+      } else if (result) {
+        say(
+          "Payment not completed.",
+          "It was cancelled or it failed. You can try again.",
+          "Code P04",
+        );
+        buy.textContent = "Try again";
+      }
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(box.value);
+          copy.textContent = "Copied";
+        } catch {
+          box.select();
+          $("key-help").textContent =
+            "Copy the selected key yourself. Code C01";
+        }
+      };
+    </script>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -13,12 +13,9 @@ type EditorSession = {
 export type EditorLifecycle = {
   onReady?: () => Promise<Record<string, unknown> | void>;
   onClose?: () => Promise<void>;
-  onUpgrade?: () => Promise<void>;
 };
 
 const LOAD_TIMEOUT_MS = 60_000;
-// PDF pages request fonts, character maps and decoders lazily as the user moves
-// between pages, so the server stays up until the editor has been quiet a while.
 const IDLE_SHUTDOWN_MS = 5 * 60_000;
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -83,7 +80,7 @@ export async function startEditorSession(
     const route = requestUrl.pathname;
     const prefix = `/${token}`;
 
-    const lifecycleRoute = ["ready", "failed", "upgrade"].some(
+    const lifecycleRoute = ["ready", "failed"].some(
       (name) => route === `${prefix}/${name}`,
     );
     if (request.method !== (lifecycleRoute ? "POST" : "GET")) {
@@ -152,12 +149,6 @@ export async function startEditorSession(
           );
         }
         void close().catch(() => undefined);
-      } else if (route === `${prefix}/upgrade`) {
-        await options.onUpgrade?.();
-        response.writeHead(204).end();
-      } else if (route === `${prefix}/ping`) {
-        resetIdleTimer();
-        response.writeHead(204).end();
       } else if (route === prefix || route === `${prefix}/`) {
         resetIdleTimer();
         await sendAsset(
@@ -177,6 +168,31 @@ export async function startEditorSession(
           join(assets, "editor.js"),
           "text/javascript; charset=utf-8",
         );
+      } else if (route === `${prefix}/pdf-worker.mjs`) {
+        await sendAsset(
+          response,
+          join(assets, "pdf-worker.mjs"),
+          "text/javascript; charset=utf-8",
+        );
+      } else if (route === `${prefix}/pdf-resources`) {
+        const files: Record<string, string> = {};
+        for (const folder of [
+          "pdfjs-cmaps",
+          "pdfjs-standard-fonts",
+          "pdfjs-wasm",
+          "pdfjs-iccs",
+        ]) {
+          const directory = join(vendor, folder);
+          for (const name of await readdir(directory)) {
+            if (/\.(bcmap|ttf|pfb|wasm|icc)$/.test(name))
+              files[`${folder}/${name}`] = await readFile(
+                join(directory, name),
+                "base64",
+              );
+          }
+        }
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify(files));
       } else if (route === `${prefix}/config`) {
         response.setHeader("Content-Type", "application/json; charset=utf-8");
         response.end(JSON.stringify(config));

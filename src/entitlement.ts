@@ -1,6 +1,7 @@
 import { environment, LocalStorage } from "@raycast/api";
 import { join } from "node:path";
-import { parseLicenseKey, type License } from "./license";
+import type { License } from "./license";
+import { parseExtensionLicense } from "./extension-license";
 import { FREE_DAILY_REDACTIONS, FREE_PDF_PAGE_LIMIT } from "./plan";
 import {
   claimRedaction,
@@ -31,7 +32,7 @@ export type PlanSummary = {
 
 export async function getPlanSummary(): Promise<PlanSummary> {
   const licenseKey = await LocalStorage.getItem<string>(LICENSE_KEY_STORAGE);
-  const license = licenseKey ? parseLicenseKey(licenseKey) : undefined;
+  const license = licenseKey ? parseExtensionLicense(licenseKey) : undefined;
   return {
     license,
     licenseKey: license ? licenseKey : undefined,
@@ -44,7 +45,7 @@ export async function getPlanSummary(): Promise<PlanSummary> {
 }
 
 export async function saveLicenseKey(key: string): Promise<License> {
-  const license = parseLicenseKey(key);
+  const license = parseExtensionLicense(key);
   if (!license) throw new Error("That license key is not valid.");
   await LocalStorage.setItem(LICENSE_KEY_STORAGE, key.trim());
   return license;

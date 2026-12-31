@@ -1,3 +1,7 @@
+import { activateFromLink } from "./activation";
+import { TEST_BUILD } from "./build-target";
+import { withProgress } from "./progress";
+import { useClipboardCleanup } from "./use-clipboard-cleanup";
 import {
   Action,
   ActionPanel,
@@ -7,11 +11,12 @@ import {
   Icon,
   Toast,
   confirmAlert,
-  environment,
+  type LaunchProps,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useForm, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import {
   getPlanSummary,
   removeLicense,
@@ -19,17 +24,105 @@ import {
   saveLicenseKey,
   type PlanSummary,
 } from "./entitlement";
-import { parseLicenseKey } from "./license";
+import { parseExtensionLicense } from "./extension-license";
 import {
   FREE_DAILY_REDACTIONS,
   FREE_PDF_PAGE_LIMIT,
   PRODUCT_NAME,
-  PRO_PRICE,
+  normalLabel,
+  TEST_URL,
   WEBSITE_URL,
 } from "./plan";
 
-export default function ManageLicense() {
-  const { data: plan, isLoading, revalidate } = usePromise(getPlanSummary);
+function usePriceLabel(enabled: boolean) {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const start = performance.now();
+    const report = () =>
+      setLabel(
+        `Checking the test price · Step 1 of 1 · ${Math.floor((performance.now() - start) / 1000)} s`,
+      );
+    report();
+    const progress = setInterval(report, 1000);
+    let expiry: NodeJS.Timeout | undefined;
+    async function load() {
+      try {
+        const response = await fetch(`${TEST_URL}/offer`, {
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(8000),
+          ]),
+          redirect: "error",
+        });
+        if (!response.ok) throw Error();
+        const { label, remainingMs } = (await response.json()) as {
+          label: unknown;
+          remainingMs: unknown;
+        };
+        if (
+          typeof label !== "string" ||
+          !label.length ||
+          label.length > 200 ||
+          /[\r\n<>[\]]/.test(label) ||
+          typeof remainingMs !== "number" ||
+          !Number.isSafeInteger(remainingMs) ||
+          remainingMs < 0
+        )
+          throw Error();
+        if (controller.signal.aborted) return;
+        // Subtract the full request duration so a slow response cannot extend the offer.
+        const remaining = remainingMs - (performance.now() - start);
+        setLabel(remainingMs && remaining <= 0 ? normalLabel : label);
+        if (remaining > 0)
+          expiry = setTimeout(() => setLabel(normalLabel), remaining);
+      } catch {
+        if (!controller.signal.aborted)
+          setLabel("Price unavailable. Check the test site. (P01)");
+      } finally {
+        clearInterval(progress);
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      clearInterval(progress);
+      clearTimeout(expiry);
+      setLabel("");
+    };
+  }, [enabled]);
+  return TEST_BUILD ? label : normalLabel;
+}
+
+export default function ManageLicense({ launchContext }: LaunchProps) {
+  useClipboardCleanup();
+  const pending = useRef(launchContext);
+  async function readPlan() {
+    // Consume the link once. Refreshing after Remove must not reactivate it.
+    const context = pending.current;
+    pending.current = undefined;
+    if (context !== undefined) {
+      const result = await withProgress("Activating Pro (1/1)", () =>
+        activateFromLink(context, saveLicenseKey),
+      );
+      if (result) {
+        await showToast({
+          style: result.error ? Toast.Style.Failure : Toast.Style.Success,
+          title: result.error ?? `${PRODUCT_NAME} Pro unlocked`,
+        });
+      }
+    }
+    return withProgress("Reading plan (1/1)", getPlanSummary);
+  }
+  const {
+    data: plan,
+    isLoading,
+    revalidate,
+  } = usePromise(readPlan, [], {
+    failureToastOptions: { title: "Could not read plan (LIC02)" },
+  });
+  const price = usePriceLabel(TEST_BUILD && !!plan && !plan.license);
 
   async function removeFromThisComputer() {
     const confirmed = await confirmAlert({
@@ -38,13 +131,25 @@ export default function ManageLicense() {
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    await removeLicense();
+    try {
+      await withProgress("Removing license (1/1)", removeLicense);
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Could not remove license (LIC03)",
+      });
+      return;
+    }
     revalidate();
     await showToast({ style: Toast.Style.Success, title: "License removed" });
   }
 
   async function resetTodaysUsage() {
-    await resetUsage();
+    try {
+      await withProgress("Resetting usage (1/1)", resetUsage);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not reset usage (LIC04)" });
+      return;
+    }
     revalidate();
     await showToast({ style: Toast.Style.Success, title: "Usage reset" });
   }
@@ -52,7 +157,13 @@ export default function ManageLicense() {
   return (
     <Detail
       isLoading={isLoading}
-      markdown={plan ? planMarkdown(plan) : ""}
+      markdown={
+        plan
+          ? planMarkdown(plan, price)
+          : isLoading
+            ? "Reading plan…"
+            : "Could not read plan (LIC02)."
+      }
       actions={
         <ActionPanel>
           {plan?.license ? (
@@ -71,9 +182,9 @@ export default function ManageLicense() {
           ) : (
             <>
               <Action.OpenInBrowser
-                title={`Buy ${PRODUCT_NAME} Pro`}
+                title={TEST_BUILD ? "Test Pro Checkout" : "View Pro Pricing"}
                 icon={Icon.CreditCard}
-                url={`${WEBSITE_URL}/#pricing`}
+                url={`${TEST_BUILD ? TEST_URL : WEBSITE_URL}/#pricing`}
               />
               <Action.Push
                 title="Enter License Key"
@@ -83,7 +194,7 @@ export default function ManageLicense() {
               />
             </>
           )}
-          {environment.isDevelopment && (
+          {TEST_BUILD && (
             <Action
               title="Reset Today's Usage"
               icon={Icon.ArrowCounterClockwise}
@@ -96,7 +207,10 @@ export default function ManageLicense() {
   );
 }
 
-function planMarkdown({ license, remainingToday }: PlanSummary): string {
+function planMarkdown(
+  { license, remainingToday }: PlanSummary,
+  price: string,
+): string {
   if (license) {
     const issued = new Date(license.issuedAt).toLocaleDateString();
     return `# ${PRODUCT_NAME} Pro
@@ -114,7 +228,9 @@ Licensed to **${license.email}** on ${issued}.
 
 Free exports include a small ${PRODUCT_NAME} watermark, and PDFs are limited to ${FREE_PDF_PAGE_LIMIT} pages.
 
-## Upgrade once, keep it forever — ${PRO_PRICE.label}
+## Upgrade once, keep it forever
+
+${TEST_BUILD ? "Test checkout · " : ""}${price}
 
 - Unlimited image and PDF redactions
 - No watermark
@@ -125,7 +241,14 @@ function LicenseKeyForm() {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<{ key: string }>({
     async onSubmit({ key }) {
-      const license = await saveLicenseKey(key);
+      const license = await withProgress("Saving license (1/1)", () =>
+        saveLicenseKey(key),
+      ).catch(async (error) => {
+        await showFailureToast(error, {
+          title: "Could not save license (LIC05)",
+        });
+      });
+      if (!license) return;
       await showToast({
         style: Toast.Style.Success,
         title: `${PRODUCT_NAME} Pro unlocked`,
@@ -135,8 +258,8 @@ function LicenseKeyForm() {
     },
     validation: {
       key(value) {
-        if (!value || !parseLicenseKey(value)) {
-          return "That license key is not valid.";
+        if (!value || !parseExtensionLicense(value)) {
+          return "That license key is not valid (LIC06).";
         }
       },
     },
@@ -157,7 +280,7 @@ function LicenseKeyForm() {
     >
       <Form.TextArea
         {...itemProps.key}
-        title="License key"
+        title="License Key"
         placeholder="CLOAK-…"
       />
     </Form>
