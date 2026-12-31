@@ -10,7 +10,7 @@ import { fulfil } from "./proof";
 import { buy } from "./buy";
 import { renderOffer } from "./offer";
 import { renderSite } from "./site";
-import { archive, installation, testExtension } from "./install";
+import { archive, installation, installPage, testExtension } from "./install";
 const origin = TEST_URL;
 const headers = {
   "Cache-Control": "no-store",
@@ -59,16 +59,7 @@ export default {
             })
             .on("main", {
               element(e) {
-                e.setInnerContent(
-                  `<section class="hero checkout">
-                <div class="intro"><h1>Install Cloakshot</h1>
-                  <p class="lede">Try the free version before you buy.</p>
-                  <a class="button text" href="/#pricing">See pricing</a>
-                </div>
-                <div class="pricing"><div class="plans"><article>${installation(env)}</article></div></div>
-              </section>`,
-                  { html: true },
-                );
+                e.setInnerContent(installPage(env), { html: true });
               },
             })
             .on("script", {

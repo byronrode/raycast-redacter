@@ -197,7 +197,7 @@ test("checkout page uses the marketing site's design, not its own", () => {
   const start = Date.parse("2026-12-31T11:15:00+02:00");
   const view = offerView(offer(start, start));
   const page =
-    read("./index.html") + installation({}) + view.normal + view.band;
+    read("./index.html") + installPage({}) + view.normal + view.band;
   const site = read("../website/index.html");
   const styles = read("../website/style.css");
   assert.match(page, /<link rel="stylesheet" href="\/style\.css" \/>/);
@@ -288,12 +288,14 @@ test("Yoco receives only the server price, including at expiry", async (t) => {
 });
 
 import { runInNewContext } from "node:vm";
-import { archive, installation, testExtension } from "./install";
+import { archive, installation, installPage, testExtension } from "./install";
 
 test("the install instructions switch only for an enabled Raycast listing", () => {
   const disabled = installation({});
   assert.ok(disabled.includes(archive));
   assert.equal(disabled.match(/<li>/g)?.length, 3);
+  assert.ok(installPage({}).includes(disabled), "One source for the steps");
+  assert.doesNotMatch(installPage({}).replace(/<[^>]+>/g, ""), /package\.json|\bZIP\b|develop/i);
   const enabled = installation({
     VITE_RAYCAST_AVAILABLE: "true",
     VITE_RAYCAST_STORE_URL:
@@ -319,7 +321,7 @@ test("a paid receipt reveals installation, activation and a copy fallback", asyn
   }
   assert.match(
     page,
-    /1\. Install Cloakshot[\s\S]+Import Extension[\s\S]+2\. Activate Pro/,
+    />1<\/span>Install Cloakshot[\s\S]+Import Extension[\s\S]+>2<\/span>Activate Pro[\s\S]+Your license key/,
   );
   const elements = Object.fromEntries(
     Array.from(page.matchAll(/id="([^"]+)"/g), (m) => [

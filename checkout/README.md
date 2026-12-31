@@ -56,5 +56,5 @@ The test ID is `byronrode/cloakshot-test`. Leave other installations and their l
 If activation fails, copy the key and use **Manage License → Enter License Key** in Cloakshot Test.
 The [Raycast command link](https://developers.raycast.com/information/lifecycle/deeplinks)
 carries the key in the encoded context. Do not share the link.
-The site and confirmation share install instructions. Keep the Store availability
+`install.ts` holds the install steps once, for the install page and the confirmation. Keep the Store availability
 switch off for test payments. A Store release cannot activate a test purchase.

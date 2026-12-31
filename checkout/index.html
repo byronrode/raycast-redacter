@@ -26,7 +26,7 @@
             Use a Yoco test card. No money will move.
           </p>
         </div>
-        <div class="pricing">
+        <div class="pricing" id="panel">
           <div class="plans">
             <article class="pro">
               <p class="plan-name">PRO</p>
@@ -47,33 +47,52 @@
                 </div>
                 <progress max="3" aria-labelledby="step"></progress>
               </div>
-              <div id="setup" hidden>
-                <h2>1. Install Cloakshot</h2>
-                <!--INSTALL-->
-                <h2>2. Activate Pro</h2>
-                <p class="sublede">
-                  Allow Raycast to open Manage License, then confirm.
-                </p>
-                <a class="button primary" id="activate">Activate Pro</a>
-                <p class="sublede">
-                  If Raycast does not open, copy the key and choose Enter
-                  License Key in Cloakshot Test.
-                </p>
-              </div>
-              <textarea
-                id="license"
-                readonly
-                hidden
-                rows="1"
-                aria-label="Test license"
-              ></textarea>
               <button class="button primary" id="buy">Buy Pro</button>
               <a class="button primary" id="pay" hidden></a>
-              <button class="button primary" id="copy" hidden>
-                Copy test license
-              </button>
               <div class="sublede" id="note" role="status" hidden></div>
             </article>
+          </div>
+        </div>
+      </section>
+      <section class="pricing setup" id="setup" hidden>
+        <div class="plans">
+          <article>
+            <h2 class="step-title">
+              <span class="step-number">1</span>Install Cloakshot
+            </h2>
+            <!--INSTALL-->
+          </article>
+          <article>
+            <h2 class="step-title">
+              <span class="step-number">2</span>Activate Pro
+            </h2>
+            <div class="sublede">
+              Raycast opens and asks you to confirm. Your license is already
+              filled in.
+            </div>
+            <a class="button primary" id="activate">Activate Pro</a>
+          </article>
+        </div>
+        <div class="license-key">
+          <div>
+            <h3>Your license key</h3>
+            <div class="sublede" id="key-help" role="status">
+              You need this only if Activate Pro does not work, or if you paid
+              on another device. In Raycast, open Manage License, choose Enter
+              License Key and paste it.
+            </div>
+          </div>
+          <div>
+            <textarea
+              id="license"
+              readonly
+              hidden
+              rows="1"
+              aria-label="Test license"
+            ></textarea>
+            <button class="button outline" id="copy" hidden>
+              Copy test license
+            </button>
           </div>
         </div>
       </section>
@@ -155,14 +174,14 @@
             $("activate").href =
               "raycast://extensions/TEST_EXTENSION/manage-license?context=" +
               encodeURIComponent(JSON.stringify({ licenseKey: data.license }));
+            $("panel").hidden = true;
             $("setup").hidden = false;
             box.value = data.license;
             box.hidden = copy.hidden = false;
             fitLicense();
             say(
               "Payment confirmed.",
-              "Install Cloakshot Test, then activate Pro on this Mac.",
-              "This test license works only in the test version of Cloakshot.",
+              "Two steps on your computer and every shot is unlimited. Already installed? Go to step 2.",
             );
           } else {
             pay.href = data.url;
@@ -231,7 +250,8 @@
           copy.textContent = "Copied";
         } catch {
           box.select();
-          note.textContent = "Copy the selected license yourself. Code C01";
+          $("key-help").textContent =
+            "Copy the selected key yourself. Code C01";
         }
       };
     </script>

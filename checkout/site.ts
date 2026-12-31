@@ -14,7 +14,8 @@ export function renderSite(response: Response) {
       element(e) {
         e.removeAttribute("data-availability");
         e.setAttribute("href", "/install");
-        e.setInnerContent("How to install");
+        const nav = e.getAttribute("class") === "nav-action";
+        e.setInnerContent(nav ? "How to install" : "Install free");
       },
     })
     .on("#buy", {

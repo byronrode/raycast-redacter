@@ -438,7 +438,7 @@ footer > a:last-child {
     gap: 15px;
   }
   nav > div > a:first-child,
-  nav > div > a:nth-child(2) {
+  nav > div > a:nth-child(2):not([href="/install"]) {
     display: none;
   }
   .hero {
@@ -632,13 +632,143 @@ textarea:focus-visible {
   outline: 3px solid #637c25;
   outline-offset: 2px;
 }
+.checkout .intro .text {
+  padding-left: 0;
+}
+.checkout:has(#panel[hidden]) {
+  grid-template-columns: 1fr;
+  min-height: 0;
+  padding-bottom: 30px;
+}
+.sublede a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Install and activate */
+.step-number,
+.plans .steps li:before {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.steps {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  text-wrap: pretty;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.plans .steps li {
+  counter-increment: step;
+  gap: 16px;
+  padding: 14px 0;
+}
+.plans .steps li:before {
+  content: counter(step);
+}
+.steps li > div {
+  flex: 1;
+  padding-top: 4px;
+}
+.steps li:has(.button):before {
+  margin-top: 8px;
+}
+.steps li > div:has(.button) {
+  padding-top: 0;
+}
+.steps p {
+  margin: 12px 0 0;
+}
+.checkout .plans .after-steps {
+  margin-top: 18px;
+  padding-top: 24px;
+  border-top: 1px solid #d6d9ca;
+}
+.setup {
+  padding: 50px 40px;
+  margin-bottom: 60px;
+}
+.setup .plans {
+  max-width: 1000px;
+  margin-top: 0;
+}
+.setup .sublede {
+  margin: 0;
+}
+.step-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 20px;
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+/* Letters, so the parts of step 1 do not read as steps 1 to 3. */
+.setup .plans .steps li:before {
+  content: counter(step, lower-alpha);
+  background: transparent;
+  border: 1px solid #cdd3c0;
+  color: var(--ink);
+}
+.setup #activate {
+  margin-top: 24px;
+}
+.license-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1000px;
+  margin: 45px auto 0;
+  padding-top: 40px;
+  border-top: 1px solid #d6d9ca;
+}
+.license-key > div {
+  padding: 0 45px;
+}
+.license-key h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.license-key .button {
+  width: 100%;
+}
 @media (min-width: 761px) {
   .checkout {
     min-height: 70vh;
+  }
+  .license-key textarea {
+    font-size: 12px;
   }
 }
 @media (max-width: 760px) {
   .checkout .pricing {
     padding: 30px 24px;
+  }
+  .setup {
+    padding: 14px;
+  }
+  .setup .plans article:last-child {
+    padding-top: 35px;
+  }
+  .license-key {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin-top: 10px;
+    padding: 35px 0 20px;
+  }
+  .license-key > div {
+    padding: 0 24px;
   }
 }
